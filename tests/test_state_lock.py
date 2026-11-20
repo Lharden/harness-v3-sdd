@@ -23,9 +23,14 @@ LOCK_SH = ROOT / "scripts" / "state-lock.sh"
 
 BASH = "bash"
 if sys.platform == "win32":
+    # `usr\bin\bash.exe` antes de `bin\bash.exe`: o de `bin` e o lancador do Git for Windows, que poe
+    # /ucrt64/bin e /usr/bin NA FRENTE do PATH herdado. Os shims de `mkdir`/`date`/`stat` que estes
+    # testes prependem ao PATH ficavam atras do /usr/bin e nunca rodavam: sem as recusas anotadas, A
+    # segurava o lock ate os 30 s de stale e B o quebrava legitimamente — o teste acusava sobreposicao
+    # que era so a quebra de stale (medido em 2026-11-20, Git 2.56.1, MSYSTEM UCRT64).
     for candidate in (
-        r"C:\Program Files\Git\bin\bash.exe",
         r"C:\Program Files\Git\usr\bin\bash.exe",
+        r"C:\Program Files\Git\bin\bash.exe",
         "bash",
     ):
         if Path(candidate).exists() or candidate == "bash":
