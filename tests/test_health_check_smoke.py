@@ -165,6 +165,40 @@ class TestSmokeNaoTocaEstadoReal:
         depois = real.read_bytes() if real.exists() else None
         assert antes == depois, "health-check alterou o state.json real"
 
+    def test_smoke_nao_chama_o_master_harness_da_casa_de_quem_roda(self, plugin_copy, tmp_path):
+        """A terceira raiz de estado: a casa do master-harness (2026-11-20).
+
+        O smoke isolava `HARNESS_DIR` e `AI_BRAIN_PATH`, mas nao `MASTER_HARNESS_HOME`. O "session-start responde"
+        chamava `mh.saude.ao_iniciar_sessao` na casa de quem roda o health-check; com o cache de saude velho, ela
+        disparava um `mh saude --registrar` com o ambiente do sandbox e regravava o `ultima.json` real com
+        "vault ausente: ...\\Temp\\tmp.XXXXXXXXXX\\vault" — o resumo que toda sessao seguinte le no SessionStart.
+
+        A casa daqui faz o papel da real: tem `mh-root` apontando para um `mh` de mentira cujo `ao_iniciar_sessao`
+        deixa uma marca na casa que recebeu. Se o smoke alcancar esta casa, a marca aparece.
+        """
+        raiz_mh = tmp_path / "mh-falso"
+        (raiz_mh / "mh").mkdir(parents=True)
+        (raiz_mh / "mh" / "__init__.py").write_text("", encoding="utf-8")
+        (raiz_mh / "mh" / "saude.py").write_text(
+            "import os\nfrom pathlib import Path\n\n\n"
+            "def ao_iniciar_sessao(casa, *, python, **kwargs):\n"
+            "    Path(casa, 'tocada-pelo-smoke').write_text(os.environ.get('HARNESS_DIR', ''), encoding='utf-8')\n"
+            "    return ''\n",
+            encoding="utf-8",
+        )
+        casa = tmp_path / "casa-de-quem-roda"
+        casa.mkdir()
+        (casa / "mh-root").write_text(str(raiz_mh) + "\n", encoding="utf-8")
+        (casa / "interpretador").write_text(Path(sys.executable).as_posix() + "\n", encoding="utf-8")
+
+        _run_health_check(plugin_copy, MASTER_HARNESS_HOME=str(casa))
+
+        marca = casa / "tocada-pelo-smoke"
+        assert not marca.exists(), (
+            "o smoke do health-check chamou o master-harness da casa de quem roda, com HARNESS_DIR="
+            f"{marca.read_text(encoding='utf-8')!r}: um `mh saude --registrar` dali grava o cache real"
+        )
+
 
 def _secao_obsidian(out: str) -> str:
     marker = "--- Obsidian integration ---"

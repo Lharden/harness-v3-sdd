@@ -112,6 +112,22 @@ if [ -z "$SMOKE_DIR" ] || [ ! -d "$SMOKE_DIR" ]; then
 else
     SMOKE_REPO="$SMOKE_DIR/repo"
     mkdir -p "$SMOKE_REPO/.git"
+    # Casa do master-harness do sandbox (2026-11-20). Os hooks escrevem em TRES
+    # raizes de estado: HARNESS_DIR, o vault e a casa do master-harness
+    # (`MASTER_HARNESS_HOME`, senao `~/.master-harness`). Isolar so as duas
+    # primeiras fazia o "session-start responde" chamar `mh.saude.ao_iniciar_sessao`
+    # na casa REAL: com o cache de saude velho (> 6 h), ele disparava um
+    # `mh saude --registrar` destacado que herdava HARNESS_DIR e AI_BRAIN_PATH do
+    # sandbox e regravava `~/.master-harness/saude/ultima.json` com "vault ausente:
+    # ...\Temp\tmp.XXXXXXXXXX\vault" — lido por toda sessao seguinte. A casa do
+    # sandbox leva so o marcador `interpretador` (o preludio dos hooks escolhe o
+    # Python por ele); sem `mh-root`, os blocos do master-harness ficam em silencio.
+    SMOKE_CASA="$SMOKE_DIR/mh-casa"
+    mkdir -p "$SMOKE_CASA"
+    _CASA_REAL="${MASTER_HARNESS_HOME:-$HOME/.master-harness}"
+    if [ -r "$_CASA_REAL/interpretador" ]; then
+        cp "$_CASA_REAL/interpretador" "$SMOKE_CASA/interpretador" 2>/dev/null || true
+    fi
     if command -v cygpath >/dev/null 2>&1; then
         SMOKE_CWD="$(cygpath -w "$SMOKE_REPO")"
     else
@@ -127,7 +143,7 @@ else
         # decisao registrada, que e exatamente o cenario que o gate deve bloquear.
         _out="$(printf '%s' "$_payload" | \
             HARNESS_DIR="$SMOKE_DIR/state" HARNESS_SKIP_DEPCHECK=1 \
-            AI_BRAIN_PATH="$SMOKE_DIR/vault" \
+            AI_BRAIN_PATH="$SMOKE_DIR/vault" MASTER_HARNESS_HOME="$SMOKE_CASA" \
             bash "$HOOKS_DIR/$_hook" 2>/dev/null)" && _code=0 || _code=$?
         if [ "$_code" != "$_want_code" ]; then
             echo "[FAIL]   $_name — exit $_code, esperado $_want_code"
