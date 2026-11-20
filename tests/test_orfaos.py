@@ -324,6 +324,30 @@ class TestLinhaObsoleta:
             (d["nome"], d["por_que"]) for d in p["declaracoes_obsoletas"]
         }
 
+    def test_manifesto_de_deploy_nao_vira_chamador(self, orf, tmp_path):
+        """O `.mh-deploy-manifest.json` na raiz do cache instalado (2026-11-20).
+
+        O `mh deploy` e o `scripts/deploy_to_cache.py` gravam na raiz do destino a lista de todo arquivo implantado.
+        Lido como arquivo de host, ele citava `scripts/x.py` de cada ferramenta de mao e as 90 linhas da allowlist
+        viravam "ganhou chamador" — o health-check do plugin instalado reprovava e o do repositorio passava. Uma
+        lista de arquivos nao executa nada: e o mesmo defeito da allowlist lida como raiz.
+
+        A outra metade prova que a raiz continua varrida: um `.json` qualquer na raiz que nomeie o script ainda conta.
+        """
+        mao = {"mao.py": "def ferramenta():\n    return 1\n\n\nif __name__ == '__main__':\n    ferramenta()\n"}
+        declaracoes = [declarar("mao", "ferramenta", "scripts/mao.py", categoria="FERRAMENTA_DE_MAO"),
+                       declarar("alvo", "orfa", "scripts/alvo.py")]
+        raiz = arvore(tmp_path, scripts={**BASE["scripts"], **mao}, hooks=BASE["hooks"], declaracoes=declaracoes)
+        lista = json.dumps({"versao": 1, "arquivos": ["scripts/alvo.py", "scripts/mao.py", "tools/orfaos.json"]})
+        (raiz / ".mh-deploy-manifest.json").write_text(lista, encoding="utf-8")
+        p = orf.conferir(raiz)
+        assert p["declaracoes_obsoletas"] == [], p["declaracoes_obsoletas"]
+        assert p["ready"] is True
+
+        (raiz / "outro-host.json").write_text(lista, encoding="utf-8")
+        p = orf.conferir(raiz)
+        assert ("ferramenta", "ganhou_chamador") in {(d["nome"], d["por_que"]) for d in p["declaracoes_obsoletas"]}
+
     def test_linha_obsoleta_por_alvo_sumido_reprova(self, orf, tmp_path):
         raiz = arvore(tmp_path, **BASE,
                       declaracoes=[declarar("alvo", "orfa", "scripts/alvo.py"),

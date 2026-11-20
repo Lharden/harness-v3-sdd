@@ -61,7 +61,14 @@ CATEGORIAS = {
 #: `arquivo`, e le-la como arquivo de host faria cada modulo declarado parecer
 #: invocado — o registro se autoconfirmando, que e o defeito que este scanner
 #: existe para pegar.
-NAO_SAO_HOST = {ALLOWLIST_REL.as_posix()}
+#:
+#: O manifesto de deploy e o mesmo defeito vindo de fora (2026-11-20): o `mh deploy` e o
+#: `scripts/deploy_to_cache.py` gravam na raiz do cache instalado a lista de todo arquivo implantado
+#: (`MANIFESTO` nos dois). Lido como host, ele "chamava" cada ferramenta de mao e o guarda reprovava so no
+#: plugin instalado, com 90 linhas falsamente obsoletas. Ele fica onde esta: os dois deploys o leem dali para
+#: achar o que sobrou de um deploy anterior; uma lista de arquivos nao executa nada.
+MANIFESTO_DE_DEPLOY = ".mh-deploy-manifest.json"
+NAO_SAO_HOST = {ALLOWLIST_REL.as_posix(), MANIFESTO_DE_DEPLOY}
 
 #: Markdown so e raiz quando e uma SKILL.md, e a distincao nao e estetica.
 #: Uma SKILL.md e carregada pelo harness e INSTRUI O AGENTE a rodar o comando:
