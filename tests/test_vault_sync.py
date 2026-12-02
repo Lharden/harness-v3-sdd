@@ -147,8 +147,8 @@ def test_sync_permanece_idempotente(tmp_path: Path) -> None:
     primeira = vs.sync(vault, tmp_path / "harness", cwd, raiz=tmp_path / "harness")
     segunda = vs.sync(vault, tmp_path / "harness", cwd, raiz=tmp_path / "harness")
 
-    assert primeira == {"sessions": 0, "specs": 1, "decisions": 1, "inbox": 0, "branches": 0}
-    assert segunda == {"sessions": 0, "specs": 0, "decisions": 0, "inbox": 0, "branches": 0}
+    assert primeira == {"sessions": 0, "specs": 1, "decisions": 1, "branches": 0}
+    assert segunda == {"sessions": 0, "specs": 0, "decisions": 0, "branches": 0}
 
 
 def test_projeto_sem_context_nao_cria_decisions(tmp_path: Path) -> None:
@@ -492,26 +492,6 @@ def test_worktree_e_checkout_principal_escrevem_a_mesma_pagina_de_decisao(tmp_pa
     assert "do worktree" in (decisoes / "repo-real-context.md").read_text(encoding="utf-8")
 
 
-def test_nota_do_remember_de_um_worktree_conserva_o_rotulo_da_pasta(tmp_path: Path) -> None:
-    """O rotulo do inbox nomeia a PASTA do `.remember`, nao o projeto.
-
-    Colapsa-lo no repositorio poria a nota do worktree e a do principal, de mesmo nome,
-    na mesma pagina.
-    """
-    principal, worktree = _repo_com_worktree(tmp_path)
-    (principal / ".remember").mkdir()
-    (principal / ".remember" / NOTA).write_text("# do principal\n", encoding="utf-8")
-    (worktree / ".remember").mkdir()
-    (worktree / ".remember" / NOTA).write_text("# do worktree\n", encoding="utf-8")
-
-    _sync_inbox(tmp_path, worktree)
-
-    assert _inbox(tmp_path) == {
-        f"ramo-com-outro-nome--{NOTA}": "# do worktree\n",
-        f"repo-real--{NOTA}": "# do principal\n",
-    }
-
-
 def test_is_mirrored_cobre_todo_destino_que_o_sync_escreve(tmp_path: Path) -> None:
     """`is_mirrored` e o que vault_maintenance e wiki_accents consultam antes de editar.
 
@@ -524,8 +504,6 @@ def test_is_mirrored_cobre_todo_destino_que_o_sync_escreve(tmp_path: Path) -> No
     (harness / "traces").mkdir(parents=True)
     (harness / "traces" / "sessao.md").write_text("# s\n", encoding="utf-8")
     cwd = _projeto(tmp_path, spec="# x\n", context="# c\n")
-    (cwd / ".remember").mkdir()
-    (cwd / ".remember" / "today-2026-01-01.md").write_text("# r\n", encoding="utf-8")
     sementes = harness_paths.state_dir(root=harness, cwd=cwd) / "branches"
     sementes.mkdir(parents=True)
     (sementes / "ramo.seed.md").write_text("# semente\n", encoding="utf-8")
@@ -548,138 +526,6 @@ def test_is_mirrored_nao_pega_pagina_humana_das_mesmas_pastas() -> None:
     # Nome sem rotulo: as paginas legadas, de antes de 2026-09-24, continuam protegidas.
     assert vs.is_mirrored("raw/inbox/today-2026-08-06.done.md")
     assert not vs.is_mirrored("raw/inbox/_processed/slb-mestrado-projeto--today-2026-08-06.done.md")
-
-
-# --- notas diarias: um nome por repositorio, e nota consumida nao volta --------
-#
-# Ate 2026-09-24 toda `.remember/today-*.md` ia para `raw/inbox/` com o nome da fonte.
-# Medido no AI-Brain real: 22 nomes tinham mais de uma fonte, e 33 versoes de 7 repos
-# estavam fora do vault porque a nota mais nova de outro repo ocupava o nome. E uma nota
-# tirada do inbox voltava no PreCompact seguinte: 11 nomes estavam em `_processed/` e no
-# inbox ao mesmo tempo.
-
-NOTA = "today-2026-08-06.done.md"
-
-
-def _repo(base: Path, nome: str, notas: dict[str, str]) -> Path:
-    """Repositorio falso (`.git` diretorio) com `.remember/` e as notas dadas."""
-    raiz = base / nome
-    (raiz / ".git").mkdir(parents=True)
-    (raiz / ".remember").mkdir()
-    for arquivo, texto in notas.items():
-        (raiz / ".remember" / arquivo).write_text(texto, encoding="utf-8")
-    return raiz
-
-
-def _sync_inbox(tmp_path: Path, cwd: Path, remember_global: Path | None = None) -> dict[str, int]:
-    """Sync hermetico: nunca le o `C:/.remember` real."""
-    harness = tmp_path / "harness"
-    global_ = remember_global or tmp_path / "sem-remember-global"
-    return vs.sync(tmp_path / "ai-brain", harness, cwd, raiz=harness, remember_global=global_)
-
-
-def _inbox(tmp_path: Path) -> dict[str, str]:
-    pasta = tmp_path / "ai-brain" / "raw" / "inbox"
-    return {p.name: p.read_text(encoding="utf-8") for p in sorted(pasta.glob("*.md"))}
-
-
-def test_notas_de_repos_diferentes_com_o_mesmo_nome_nao_colidem(tmp_path: Path) -> None:
-    a = _repo(tmp_path, "repo-a", {NOTA: "# do repo A\n"})
-    b = _repo(tmp_path, "repo-b", {NOTA: "# do repo B\n"})
-
-    _sync_inbox(tmp_path, a)
-    _sync_inbox(tmp_path, b)
-
-    assert _inbox(tmp_path) == {f"repo-a--{NOTA}": "# do repo A\n", f"repo-b--{NOTA}": "# do repo B\n"}
-
-
-def test_sessao_em_worktree_espelha_as_notas_do_checkout_dono(tmp_path: Path) -> None:
-    """O plugin remember escreve no checkout principal; nenhum dos 9 worktrees medidos
-    tinha `.remember`. Pelo `cwd` do worktree, a sessao nao espelhava nota nenhuma."""
-    principal = _repo(tmp_path, "repo-principal", {NOTA: "# nota\n"})
-    gitdir = principal / ".git" / "worktrees" / "wt"
-    gitdir.mkdir(parents=True)
-    worktree = tmp_path / "pasta-do-worktree"
-    worktree.mkdir()
-    (worktree / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
-
-    _sync_inbox(tmp_path, worktree)
-
-    assert list(_inbox(tmp_path)) == [f"repo-principal--{NOTA}"]
-
-
-def test_remember_global_tem_rotulo_fixo_e_uma_pagina_so(tmp_path: Path) -> None:
-    """Com o rotulo do `cwd`, cada repo copiaria a mesma nota global com o proprio prefixo."""
-    global_ = tmp_path / "remember-global"
-    global_.mkdir()
-    (global_ / NOTA).write_text("# global\n", encoding="utf-8")
-    a = _repo(tmp_path, "repo-a", {})
-    b = _repo(tmp_path, "repo-b", {})
-
-    assert _sync_inbox(tmp_path, a, global_)["inbox"] == 1
-    assert _sync_inbox(tmp_path, b, global_)["inbox"] == 0
-    assert list(_inbox(tmp_path)) == [f"{vs.ROTULO_REMEMBER_GLOBAL}--{NOTA}"]
-
-
-def test_nota_apagada_do_inbox_nao_volta_enquanto_a_fonte_nao_muda(tmp_path: Path) -> None:
-    a = _repo(tmp_path, "repo-a", {NOTA: "# v1\n"})
-    _sync_inbox(tmp_path, a)
-    pagina = tmp_path / "ai-brain" / "raw" / "inbox" / f"repo-a--{NOTA}"
-    pagina.unlink()
-
-    assert _sync_inbox(tmp_path, a)["inbox"] == 0
-    assert not pagina.exists()
-
-    (a / ".remember" / NOTA).write_text("# v2, conteudo novo\n", encoding="utf-8")
-    assert _sync_inbox(tmp_path, a)["inbox"] == 1, "conteudo novo e trabalho novo: volta"
-    assert pagina.read_text(encoding="utf-8") == "# v2, conteudo novo\n"
-
-
-def test_nota_movida_para_processed_nao_volta_mesmo_sem_manifesto(tmp_path: Path) -> None:
-    """`_processed/` vive no vault: vale nas duas maquinas e sobrevive a perda do
-    manifesto, que fica em `~/.claude/harness`, um por maquina."""
-    a = _repo(tmp_path, "repo-a", {NOTA: "# v1\n"})
-    _sync_inbox(tmp_path, a)
-    inbox = tmp_path / "ai-brain" / "raw" / "inbox"
-    (inbox / "_processed").mkdir()
-    (inbox / f"repo-a--{NOTA}").rename(inbox / "_processed" / f"repo-a--{NOTA}")
-    (tmp_path / "harness" / vs.MANIFESTO).unlink()
-
-    assert _sync_inbox(tmp_path, a)["inbox"] == 0
-    assert not (inbox / f"repo-a--{NOTA}").exists()
-
-
-def test_nota_consumida_com_rotulo_repetido_so_volta_pela_fonte_mais_nova(tmp_path: Path) -> None:
-    """Dois repos com a mesma pasta dao o mesmo rotulo e caem no mesmo destino.
-
-    A fonte que nao escreveu a pagina nao a recria so por ter sha diferente do
-    registrado: vale a regra de sempre, a mais nova vence.
-    """
-    a = _repo(tmp_path / "x", "repo", {NOTA: "# do x\n"})
-    b = _repo(tmp_path / "y", "repo", {NOTA: "# do y, mais velho\n"})
-    _no_passado(b / ".remember" / NOTA)
-    _sync_inbox(tmp_path, a)
-    pagina = tmp_path / "ai-brain" / "raw" / "inbox" / f"repo--{NOTA}"
-    pagina.unlink()
-
-    assert _sync_inbox(tmp_path, b)["inbox"] == 0
-    assert not pagina.exists()
-
-    (b / ".remember" / NOTA).write_text("# do y, editado\n", encoding="utf-8")
-    _no_futuro(b / ".remember" / NOTA)
-    assert _sync_inbox(tmp_path, b)["inbox"] == 1
-    assert pagina.read_text(encoding="utf-8") == "# do y, editado\n"
-
-
-def test_nota_processada_com_nome_antigo_nao_volta_com_nome_novo(tmp_path: Path) -> None:
-    """As notas de `_processed/` anteriores a 2026-09-24 tem o nome sem rotulo."""
-    a = _repo(tmp_path, "repo-a", {NOTA: "# v1\n"})
-    processadas = tmp_path / "ai-brain" / "raw" / "inbox" / "_processed"
-    processadas.mkdir(parents=True)
-    (processadas / NOTA).write_bytes(b"# v1\r\n")
-
-    assert _sync_inbox(tmp_path, a)["inbox"] == 0
-    assert _inbox(tmp_path) == {}
 
 
 def test_cli_imprime_recusa_no_stderr_e_grava_manifesto_onde_mandado(tmp_path: Path) -> None:
@@ -734,20 +580,6 @@ def test_cwd_relativo_da_o_mesmo_slug_que_o_caminho_absoluto(tmp_path, monkeypat
     assert vs._slug_do_nome(Path(relativo)) == vs._slug_do_nome(pasta) == "meu-projeto"
 
 
-def test_rotulo_do_inbox_de_cwd_relativo_e_o_da_pasta(tmp_path, monkeypatch) -> None:
-    """`fontes_do_inbox` rotula pela pasta do `.remember`; com `.` o rotulo era "projeto"."""
-    pasta = _pasta_do_projeto(tmp_path, "fora-do-git")
-    (pasta / ".remember").mkdir()
-    (pasta / ".remember" / NOTA).write_text("# nota\n", encoding="utf-8")
-    sem_global = tmp_path / "sem-remember-global"
-    monkeypatch.chdir(pasta)
-
-    relativo = sorted(vs.fontes_do_inbox(Path("."), sem_global).values())
-    absoluto = sorted(vs.fontes_do_inbox(pasta, sem_global).values())
-
-    assert relativo == absoluto == [f"meu-projeto--{NOTA}"]
-
-
 def _arvore(vault: Path) -> dict[str, str]:
     return {
         p.relative_to(vault).as_posix(): p.read_text(encoding="utf-8")
@@ -763,8 +595,6 @@ def test_cli_com_cwd_ponto_escreve_o_mesmo_vault_que_com_caminho_absoluto(tmp_pa
     (pasta / "docs" / "specs").mkdir(parents=True)
     (pasta / "docs" / "CONTEXT.md").write_text("# CONTEXT\n\n- L-01: algo.\n", encoding="utf-8")
     (pasta / "docs" / "specs" / "feature-spec.md").write_text("# Feature\n\ncorpo\n", encoding="utf-8")
-    (pasta / ".remember").mkdir()
-    (pasta / ".remember" / NOTA).write_text("# nota\n", encoding="utf-8")
 
     def rodar(cwd_arg: str, nome: str) -> dict[str, str]:
         vault = tmp_path / nome

@@ -91,7 +91,7 @@ DISPENSADOS_REL = Path("arsenal") / "dispensados.toml"
 #
 # Não é desenho novo — é o que este vault já fazia sem nome de campo. O registro
 # `wiki/decisions/assimilacoes-2026.md` lista quatro casos sob "adapted":
-# caveman -> compress-memory, TLA+ -> twin-execution, pm4py -> alignments SQL,
+# caveman -> compress-memory (removida em 2026-12-02), TLA+ -> twin-execution, pm4py -> alignments SQL,
 # HNSW -> retrieval exato. Em nenhum deles a ferramenta foi instalada, e em
 # todos algo mudou aqui dentro.
 DECISOES = ("candidato", "prova", "adotado", "absorvido")

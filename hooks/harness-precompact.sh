@@ -151,7 +151,7 @@ cat >> "$TRACE_FILE" << EOF
 EOF
 
 # Auto-sync para o vault Obsidian (E3) — non-blocking; nunca quebra o handoff.
-# Espelha traces/specs/.remember para o vault. Se vault ausente, sai 0 (graceful).
+# Espelha traces/specs/CONTEXT/sementes de ramo para o vault. Se vault ausente, sai 0 (graceful).
 #
 # A saida vai para um log na RAIZ do harness, nao para /dev/null: ate 2026-09-24 uma
 # recusa ou uma falha de escrita nao deixava rastro nenhum. Com --quiet so sai o que

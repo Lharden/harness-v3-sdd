@@ -38,12 +38,6 @@
       ]
     },
     {
-      "prompt": "preciso comprimir os arquivos de memoria da sessao, estao enormes",
-      "expect_any": [
-        "harness4claude:compress-memory"
-      ]
-    },
-    {
       "prompt": "create a claude code hook that blocks dangerous bash commands",
       "expect_any": [
         "plugin-dev:hook-development",
