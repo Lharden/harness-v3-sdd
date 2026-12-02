@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 #: e a normal.
 CLI_DE_ESTADO = (SCRIPTS / "state_cli.py").as_posix()
 
+import digesto_arvore  # type: ignore[import-not-found]
 from evidencia_em_segundo_plano import (  # type: ignore[import-not-found]
     capturar_lancamentos,
     contar_testes,
@@ -1833,6 +1834,10 @@ _VARIAVEL_CMD = re.compile(r"%[A-Za-z_][A-Za-z0-9_]*%")
 
 #: O motivo registrado quando um comando nao conta por rodar fora do checkout.
 MOTIVO_FORA = "roda-fora-da-raiz"
+#: O comando opaco rodou e a arvore de trabalho ficou byte a byte como estava na
+#: `code_revision` atual (`scripts/digesto_arvore.py`). Fica escrito, com o
+#: digesto, para que "o ruido caiu" e "o guarda cegou" continuem separaveis.
+MOTIVO_ARVORE_INTACTA = "arvore-intacta"
 
 
 def _resolver_caminho(token: str, base: str) -> str | None:
@@ -2108,6 +2113,19 @@ def _handle_post_tool(payload: dict[str, Any], context) -> str:
         if fora:
             recusas.append({"candidato": "shell-command", "motivo": MOTIVO_FORA, "detalhe": fora})
             conta = False
+        # A quarta metade: o placeholder diz "nao sei se escreveu", e a arvore
+        # responde depois do fato, sem adivinhar nada sobre o comando. So o
+        # comando opaco pergunta (o atribuido ja tem caminho real), e so conta
+        # como intacta com prova: digesto medido, base da mesma task, raiz e
+        # revisao, e os dois iguais. Ver `scripts/digesto_arvore.py`.
+        arvore = _arvore_de_trabalho(cwd) if conta and not alvos and cwd else None
+        atual = digesto_arvore.digesto(arvore) if arvore else None
+        if arvore and digesto_arvore.intacta(bucket, arvore, task["task_id"], task["code_revision"], atual):
+            recusas.append({
+                "candidato": "shell-command", "motivo": MOTIVO_ARVORE_INTACTA,
+                "detalhe": f"digesto {str(atual)[:12]} igual ao da code_revision {task['code_revision']}",
+            })
+            conta = False
         _registrar_recusas(bucket, task["task_id"], command, alvos, recusas, _emissor(payload))
         if conta:
             task = database.touch_files(
@@ -2115,6 +2133,8 @@ def _handle_post_tool(payload: dict[str, Any], context) -> str:
                 alvos or ["shell-command"],
                 origem="shell" if alvos else "shell-placeholder",
             )
+            if arvore:
+                digesto_arvore.gravar_base(bucket, arvore, task["task_id"], task["code_revision"], atual)
     aviso = ""
     job = _job_em_segundo_plano(payload) if is_trusted_verification(command) else None
     if job:
