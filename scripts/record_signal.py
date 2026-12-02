@@ -38,11 +38,13 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import os
 import sqlite3
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,6 +57,38 @@ from migrate_state import (  # type: ignore[import-not-found]
 )
 
 logger = logging.getLogger("harness.record")
+
+# Mesmo limite de `IDADE_MAX_ESCRITA_S` em `master-harness/mh/derivados.py`.
+# Escrita atomica dura milissegundos; o limite protege o gravador que ainda
+# escreve com um lock dado por abandonado.
+IDADE_SOBRA_S = 60
+
+
+def _varrer_sobras(signals_path: Path, agora: float | None = None) -> list[str]:
+    """Apaga `signals.json.tmp*` com mais de `IDADE_SOBRA_S` e devolve os nomes.
+
+    Em 13/11/2026 o hook SessionEnd (`expire_stale_pipeline.sweep` -> `record`)
+    foi morto pela atualizacao do app e deixou `signals.json.tmp-54688`
+    truncado; segunda ocorrencia (antes: `tmp-38132`). Processo morto nao roda
+    cleanup, entao o proximo gravador limpa. Nunca levanta.
+    """
+    agora = time.time() if agora is None else agora
+    apagados: list[str] = []
+    try:
+        candidatos = list(signals_path.parent.glob(f"{signals_path.name}.tmp*"))
+    except OSError:
+        return apagados
+    for sobra in candidatos:
+        try:
+            idade = agora - sobra.stat().st_mtime
+            if idade <= IDADE_SOBRA_S:
+                continue
+            sobra.unlink()
+        except OSError:
+            continue
+        apagados.append(sobra.name)
+        logger.warning("sobra de escrita apagada: %s (%.0f s)", sobra.name, idade)
+    return apagados
 
 
 def actual_level(files: int) -> str:
@@ -246,6 +280,7 @@ def record(harness_dir: Path, task: dict) -> dict:
     # ou o contador de `branch` gravado la, sumia sem erro
     # (tests/test_signals_escritores.py).
     with _Lock(str(signals_path), required=True):
+        _varrer_sobras(signals_path)
         signals = load_json(signals_path) or {
             "version": 3,
             "harness_version": "v3",
@@ -262,11 +297,16 @@ def record(harness_dir: Path, task: dict) -> dict:
         # corrompido se o processo morrer no meio do dump (consistente com a escrita
         # de state.json em harness-classify.sh). os.replace e rename atomico.
         tmp = signals_path.parent / f"{signals_path.name}.tmp-{os.getpid()}"
-        with tmp.open("w", encoding="utf-8") as fh:
-            json.dump(signals, fh, indent=2, ensure_ascii=False)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, signals_path)
+        try:
+            with tmp.open("w", encoding="utf-8") as fh:
+                json.dump(signals, fh, indent=2, ensure_ascii=False)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, signals_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                tmp.unlink()
+            raise
     return signals
 
 
