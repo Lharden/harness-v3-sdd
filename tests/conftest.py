@@ -74,6 +74,7 @@ BASH_REQUIRED_CLASSES = {
         "TestOverrideLeavesTrace",
     },
     "test_classify_anuncio_fantasma.py": {"TestAnuncioSoPromete0QueOBancoRecebeu"},
+    "test_task_nao_adotada.py": {"TestClassifyComTaskNaoAdotada"},
     "test_ciclo_de_vida_da_task.py": {
         "TestClassifyPerguntaAoBanco", "TestSessionStartPerguntaAoBanco", "TestRevisaoReparoGuardaMeta",
     },

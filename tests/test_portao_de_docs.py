@@ -205,6 +205,8 @@ def test_AC2_na_fase_final_o_bloqueio_pede_docs_e_nao_pytest(tmp_path: Path):
     raiz = tmp_path / "harness"
     bucket, database, task = _task(raiz, cwd, kind="docs", pipeline=PIPELINE_L2_DOCS)
     _ate_a_fase_final(database, task["task_id"])
+    # D2 (2026-12-02): o Stop cobra mudanca de codigo
+    database.touch_files(task["task_id"], ["build/deck_conteudo.md"], origem="edit")
 
     motivo = json.loads(_stop(cwd, raiz))["reason"]
 
@@ -247,6 +249,8 @@ def test_AC4_CONTROLE_codigo_continua_exigindo_teste_em_qualquer_fase(tmp_path: 
 
     assert depois["verified"] is False
     assert depois["phase"] == PIPELINES["L2-bug"][0], "o controle tem de rodar fora da fase final"
+    # D2 (2026-12-02): o Stop cobra mudanca de codigo
+    database.touch_files(task["task_id"], [str(cwd / "mod.py")], origem="edit")
     motivo = json.loads(_stop(cwd, raiz))["reason"]
     # `python -m pytest`, e nao so `pytest`: o `tmp_path` do balde ja contem
     # `pytest-of-<user>`, e a assercao passaria sobre o caminho.

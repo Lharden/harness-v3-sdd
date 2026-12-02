@@ -73,6 +73,26 @@ ARQUIVO = "digesto-arvore.json"
 PRAZO_GIT_S = 5.0
 
 
+def raiz(cwd: str) -> str | None:
+    """O `.git` mais proximo acima do `cwd`, SEM colapsar worktree no dono. `None` fora de repositorio.
+
+    Uma definicao so: o PostToolUse (`_arvore_de_trabalho` do hook) mede a arvore
+    por ela, e o classify grava a base da task nova por ela. Raizes diferentes
+    nos dois lados fariam a base nunca valer (`intacta` compara a raiz).
+    """
+    try:
+        atual = os.path.abspath(cwd)
+    except (OSError, ValueError):
+        return None
+    while True:
+        if os.path.exists(os.path.join(atual, ".git")):
+            return atual
+        pai = os.path.dirname(atual)
+        if pai == atual:
+            return None
+        atual = pai
+
+
 def _env_git() -> dict[str, str]:
     """Ambiente do git sem `GIT_DIR`/`GIT_INDEX_FILE` herdados e sem trava opcional do indice."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_") or k.upper() == "GIT_EXEC_PATH"}

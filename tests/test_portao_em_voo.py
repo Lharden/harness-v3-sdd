@@ -335,6 +335,9 @@ def _task_ativa(root: Path, cwd: Path, session_id: str = "session-a"):
         pipeline=["systematic-debugging", "tdd", "verify"],
         prompt="medir",
     )
+    # D2 (2026-12-02): o Stop cobra mudanca de codigo
+    database.touch_files(task["task_id"], [str(cwd / "alvo.py")], origem="edit")
+    task = database.task(task["task_id"])
     (bucket / "state.json").write_text(
         json.dumps({"task_id": task["task_id"], "scope_id": task["scope_id"]}), encoding="utf-8"
     )

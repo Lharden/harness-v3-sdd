@@ -97,6 +97,17 @@ def continua(task: dict[str, Any], *, nivel_do_prompt: str | None = None) -> boo
     "L2"). Quem pergunta sem prompt — o session-start — passa `None` e fica com
     a F2 inteira: sem prompt nao ha resposta a esperar. Valor fora do dominio
     levanta: "L0-question" comparado com "L0" cairia calado no ramo que fecha.
+
+    **Task nunca adotada nao atravessa o prompt seguinte** (decisao D1 de
+    2026-12-02, `docs/specs/turno-operacional-diagnostico.md`). A protecao do
+    HC-00h e para pipeline vivo; task sem NENHUMA linha em `transitions` — nem
+    a classificacao confirmada, nem uma fase andada — e so o palpite do regex
+    (~30% de acerto, pelo proprio aviso do classify). Medido: 60 de 142 tasks
+    L1/L2 desde 2026-11-01 nunca tiveram uma transicao e viveram mediana de
+    74 h (o TTL de 72 h), absorvendo como CONTINUING ate prompts L1/L2 novos e
+    mantendo o portao de Stop armado. Com prompt, ela cede a vez e o prompt e
+    classificado do zero; sem prompt (session-start), continua. Task sem a
+    chave `adotada` (dicionario de outra origem) conta como adotada.
     """
     from transactional_state import ACTIVE_STATUSES
 
@@ -104,6 +115,8 @@ def continua(task: dict[str, Any], *, nivel_do_prompt: str | None = None) -> boo
         raise ValueError(f"nivel_do_prompt fora do dominio {NIVEIS_DO_PROMPT}: {nivel_do_prompt!r}")
     pipeline = task.get("pipeline") or []
     if task.get("status") not in ACTIVE_STATUSES or not pipeline:
+        return False
+    if nivel_do_prompt is not None and not task.get("adotada", True):
         return False
     if not entregue(task):
         return True

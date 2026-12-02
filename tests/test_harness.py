@@ -129,7 +129,7 @@ def run_hook(
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def write_state(data: dict, *, banco: bool = True) -> None:
+def write_state(data: dict, *, banco: bool = True, adotar: bool = False) -> None:
     """Escreve state.json para setup de testes — e a task no banco, quando viva.
 
     Desde o ramo ciclo-de-vida-da-task (2026-09-23) quem responde "ha pipeline
@@ -146,11 +146,19 @@ def write_state(data: dict, *, banco: bool = True) -> None:
 
         classificacao = str(data.get("classification") or "L1-feature")
         tier, _, kind = classificacao.partition("-")
-        HarnessDatabase(_state_dir()).start_task(
+        banco_db = HarnessDatabase(_state_dir())
+        banco_db.start_task(
             scope_id=_state_dir(), legacy_level=classificacao, tier=tier or "L1",
             kind=kind or "feature", pipeline=list(data["pipeline"]), prompt="teste",
             task_id=str(data["task_id"]),
         )
+        if adotar:
+            # D1 (2026-12-02): pipeline vivo e adotado. Task sem nenhuma
+            # transicao nao atravessa o prompt seguinte.
+            banco_db.confirm_classification(
+                str(data["task_id"]), tier=tier or "L1", kind=kind or "feature",
+                pipeline=list(data["pipeline"]), source="semantic", confidence=0.9,
+            )
 
 
 def read_state() -> dict:
@@ -398,7 +406,7 @@ class TestClassify(HarnessTestBase):
             "current_step": "brainstorming",
             "artifacts_so_far": [],
             "started_at": RECENT_ISO
-        })
+        }, adotar=True)  # D1 (2026-12-02): pipeline vivo e adotado
 
         # Sem task switch → deve emitir continuation
         code, out, _ = run_hook(self.HOOK, {
@@ -424,7 +432,7 @@ class TestClassify(HarnessTestBase):
             "current_step": "systematic-debugging",
             "artifacts_so_far": [],
             "started_at": RECENT_ISO
-        })
+        }, adotar=True)  # D1 (2026-12-02): pipeline vivo e adotado
 
         code, out, _ = run_hook(self.HOOK, {
             "user_prompt": "achei mais informações sobre o erro"
@@ -493,7 +501,7 @@ class TestClassify(HarnessTestBase):
             "current_step": "tdd",
             "artifacts_so_far": [],
             "started_at": RECENT_ISO,
-        })
+        }, adotar=True)  # D1 (2026-12-02): pipeline vivo e adotado
         write_counter({"count": 2, "files": ["C:/a.py", "C:/b.py"], "task_id": task_id})
 
     # --- Cenário 31: prompt gigante de automação não toca o state ---

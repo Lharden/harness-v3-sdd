@@ -905,6 +905,25 @@ except Exception as exc:
     except Exception:
         pass
 
+# Base da arvore no nascimento da task com pipeline (decisao D2, 2026-12-02).
+# O Stop nao cobra task com `code_revision == 0`, e o comando opaco so sobe a
+# revisao se a arvore mudou desde a base (`scripts/digesto_arvore.py`). Sem base
+# gravada aqui, o primeiro `ls` opaco da task contaria (fail-closed) e a revisao
+# 0 deixaria de querer dizer "nada mudou". So L1/L2: L0 nasce `done`, sem portao.
+# Best-effort: sem base, o primeiro opaco conta, que e o comportamento de antes.
+if transactional_ok and pipeline:
+    try:
+        import digesto_arvore
+        _cwd_da_sessao = os.environ.get("HARNESS_SESSION_CWD") or ""
+        _raiz_da_arvore = digesto_arvore.raiz(_cwd_da_sessao) if _cwd_da_sessao else None
+        if _raiz_da_arvore:
+            digesto_arvore.gravar_base(
+                os.path.dirname(state_file), _raiz_da_arvore, task_id,
+                transactional["code_revision"], digesto_arvore.digesto(_raiz_da_arvore),
+            )
+    except Exception:
+        pass
+
 # ============================================================================
 # Espelho de coordenacao (master-harness, degrau `store_mode: dual_write`)
 # ============================================================================

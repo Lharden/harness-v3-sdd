@@ -51,6 +51,10 @@ def _task(tmp_path: Path, nome: str):
         scope_id=str(bucket), legacy_level=nome, tier=tier, kind=kind,
         pipeline=PIPELINES[nome], prompt="planejar",
     )
+    # D2 (2026-12-02): o Stop cobra mudanca de codigo; sem ela o portao de fase
+    # nem chegaria a ser consultado.
+    database.touch_files(task["task_id"], [str(cwd / "alvo.py")], origem="edit")
+    task = database.task(task["task_id"])
     (bucket / "state.json").write_text(
         json.dumps({"task_id": task["task_id"], "scope_id": task["scope_id"]}), encoding="utf-8"
     )

@@ -9,9 +9,9 @@ investigação aberta a partir da sessão WPC em 2026-12-02.
 |---|---|---|
 | 20 min do turno "abra a pasta" | ~17 min: hook PostToolUse do plugin `remember` relendo o transcript de 296 MB (348 s por chamada fora do cooldown) | D4 decidida: plugin desligado no notebook em 02/12, nada a extrair; desktop pendente |
 | 1a. Stop bloqueando turno operacional | `code_revision` mede atividade: 74% das revisões da task eram `shell-placeholder`; os 2 bloqueios do dia vieram de `Get-ChildItem` e `pytest` sem mudança de arquivo | **consertado** neste ramo: digesto da árvore, duas metades falsificadas |
-| 1b. Task viva 26 h | task do regex nunca adotada (0 transições, classificação não confirmada) + continuação de toda task não entregue + TTL de 72 h; 42% das tasks L1/L2 desde 01/11 | decisão D1 |
-| 2. Classificação espúria | o custo é o portão armado desde a fase 1 em `review` | decisão D2 |
-| 3. Contexto pós-compactação | host reinjeta 10 skills inteiras (102 KB); `harness-workflow` sozinha tem 36 KB | decisão D3 |
+| 1b. Task viva 26 h | task do regex nunca adotada (0 transições, classificação não confirmada) + continuação de toda task não entregue + TTL de 72 h; 42% das tasks L1/L2 desde 01/11 | **consertado** em `fix/task-nao-adotada` (D1) |
+| 2. Classificação espúria | o custo é o portão armado desde a fase 1 em `review` | **consertado** em `fix/task-nao-adotada` (D2) |
+| 3. Contexto pós-compactação | host reinjeta 10 skills inteiras (102 KB); `harness-workflow` sozinha tem 36 KB | D3 escolhida: enxugar as skills, task própria |
 | 4. Hooks lentos | SessionStart do harness 9,0 s (mediana) em paralelo com o do `remember` 8,3 s; classify 2,3 s por prompt | registrado; D4 cobre o pior |
 
 ## O incidente
@@ -161,7 +161,7 @@ Stop não teriam acontecido.
 **Não implantado.** Deploy é consequência de merge: o conserto passa a valer
 quando o orquestrador integrar o ramo.
 
-### Decisão pendente (1b) — vida da task que nunca foi adotada
+### Conserto (1b) — vida da task que nunca foi adotada
 
 Ver "Decisões para o usuário", D1.
 
@@ -243,6 +243,10 @@ do plugin `remember`, e só se manifesta com transcript grande.
 
 ## Decisões para o usuário
 
+**Em 2026-12-02 o usuário delegou a escolha ("pode escolher o que julgar mais
+eficiente").** Escolhidas as opções recomendadas de D1 a D4; o destino de cada
+uma está no fim da seção dela.
+
 ### D1 — task que nunca foi adotada vive até o TTL
 
 - **Questão:** task nascida do regex, sem classificação confirmada e sem
@@ -265,6 +269,15 @@ do plugin `remember`, e só se manifesta com transcript grande.
 - Com o conserto de 1a, o zumbi deixa de cobrar evidência por atividade; ele
   continua cobrando a dívida real (mudança sem evidência) e continua injetando
   "Continue the active pipeline" a cada prompt.
+- **Escolhida a opção 1, implementada no ramo `fix/task-nao-adotada`.**
+  "Adotada" = existe linha em `transitions` (a confirmação semântica grava uma,
+  e toda transição de fase também); o banco expõe `adotada` em `_montar`, e
+  `continuation_policy.continua` devolve `False` para task não adotada quando há
+  prompt. O classify então segue o caminho normal: `start_task` encerra a velha
+  como `abandoned` e classifica o prompt do zero. Sem prompt (session-start),
+  a task continua. Limite declarado: o modelo que faz uma pergunta antes de
+  confirmar a classificação perde a task no prompt da resposta — o protocolo do
+  `harness-workflow` manda confirmar antes de qualquer coisa.
 
 ### D2 — classificação espúria arma o portão
 
@@ -283,6 +296,25 @@ do plugin `remember`, e só se manifesta com transcript grande.
      o fim.
   3. classe "operacional" no regex. Não recomendada: mais um padrão num
      classificador de ~30% de acerto.
+- **Escolhida a opção 1, implementada no ramo `fix/task-nao-adotada`.** Uma
+  peça a mais que a opção previa, e necessária: sem base da árvore, o primeiro
+  comando opaco da task conta (fail-closed) e a revisão 0 deixa de querer dizer
+  "nada mudou". O classify grava a base (`digesto_arvore.gravar_base`) logo
+  depois do `start_task` de toda task com pipeline; a raiz sai de
+  `digesto_arvore.raiz`, a mesma função que o PostToolUse usa (o
+  `_arvore_de_trabalho` do hook passou a delegar a ela). Custo: um `git
+  ls-files` por task L1/L2 nova.
+
+**Falsificação de D1 e D2** (`tests/test_task_nao_adotada.py`, 17 casos, 3
+deles rodando o `harness-classify.sh` de verdade):
+
+| Mutante | Resultado |
+|---|---|
+| D1 desligado | 4 failed: a task sem transição continua para L0, L1 e L2; o classify responde CONTINUING |
+| D1 afrouxado (cede sempre) | 7 failed: sem prompt, confirmada (L0/L1/L2), que andou de fase, dicionário sem a chave, classify com task confirmada |
+| D2 desligado | 2 failed: review sem mudança e listagem com árvore intacta voltam a bloquear |
+| D2 afrouxado (nunca cobra) | 2 failed: Edit dentro da raiz e opaco que muda a árvore deixam de bloquear |
+| base do nascimento desligada | 1 failed: o classify não grava a base |
 
 ### D3 — skills reinjetadas inteiras após compactação
 
@@ -292,6 +324,9 @@ do plugin `remember`, e só se manifesta com transcript grande.
      incidentes para `docs/`. Estimativa a medir no conserto: de ~58 KB para
      ~15 KB, ~10 k tokens a menos por compactação. Task própria.
   2. manter.
+- **Escolhida a opção 1, como task própria** (escrita de skill com testes que
+  leem o `SKILL.md`; não cabe junto dos consertos de portão). Proposta como
+  sessão separada em 2026-12-02.
 
 ### D4 — hook PostToolUse do `remember` (o custo dominante dos 20 min)
 

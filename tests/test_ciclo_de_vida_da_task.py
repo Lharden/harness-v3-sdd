@@ -279,12 +279,22 @@ def _abrir_l2(tmp_path: Path, cwd: Path, sessao: str) -> str:
     return json.loads((_balde(cwd, sessao) / "state.json").read_text(encoding="utf-8"))["task_id"]
 
 
+def _adotar(balde: Path, task_id: str) -> None:
+    """D1 (2026-12-02): pipeline vivo e adotado. Task sem nenhuma transicao nao
+    atravessa o prompt seguinte; um pipeline que andou foi confirmado."""
+    db = HarnessDatabase(balde)
+    t = db.task(task_id)
+    db.confirm_classification(task_id, tier=t["tier"], kind=t["kind"], pipeline=t["pipeline"],
+                              source="semantic", confidence=0.9)
+
+
 class TestClassifyPerguntaAoBanco:
     def test_hc00h_evidencia_no_meio_do_pipeline_nao_mata_a_task(self, tmp_path):
         """T1. Reproducao literal do HC-00h."""
         cwd = _repo(tmp_path, "r1")
         tid = _abrir_l2(tmp_path, cwd, "s-t1")
         balde = _balde(cwd, "s-t1")
+        _adotar(balde, tid)  # D1 (2026-12-02): pipeline vivo e adotado
         _evidencia_valida(HarnessDatabase(balde), tid)
         # A projecao acompanha, como o PostToolUse real faz.
         estado = json.loads((balde / "state.json").read_text(encoding="utf-8"))
@@ -302,6 +312,7 @@ class TestClassifyPerguntaAoBanco:
         cwd = _repo(tmp_path, "r2a")
         tid = _abrir_l2(tmp_path, cwd, "s-t2a")
         balde = _balde(cwd, "s-t2a")
+        _adotar(balde, tid)  # D1 (2026-12-02): pipeline vivo e adotado
         (balde / "state.json").write_text('{"task_id": null, "status": "idle", "pipeline": []}',
                                           encoding="utf-8")
 
@@ -316,6 +327,7 @@ class TestClassifyPerguntaAoBanco:
         cwd = _repo(tmp_path, "r2r")
         tid = _abrir_l2(tmp_path, cwd, "s-t2r")
         balde = _balde(cwd, "s-t2r")
+        _adotar(balde, tid)  # D1 (2026-12-02): pipeline vivo e adotado
         (balde / "state.json").write_text('{"task_id": null, "status": "idle", "pipeline": []}',
                                           encoding="utf-8")
 
@@ -378,8 +390,9 @@ class TestRouterPerguntaAoBanco:
     def test_task_viva_no_banco_cala_o_router(self, tmp_path):
         router = _carregar_router()
         db = HarnessDatabase(tmp_path)
-        db.start_task(scope_id=str(tmp_path), legacy_level="L2-bug", tier="L2",
-                      kind="bug", pipeline=PIPELINE_L2, prompt="x")
+        task = db.start_task(scope_id=str(tmp_path), legacy_level="L2-bug", tier="L2",
+                             kind="bug", pipeline=PIPELINE_L2, prompt="x")
+        _adotar(tmp_path, task["task_id"])  # D1 (2026-12-02): pipeline vivo e adotado
         (tmp_path / "state.json").write_text('{"status": "idle", "pipeline": []}', encoding="utf-8")
         assert router.passes_guards(self.PROMPT, str(tmp_path / "state.json")) is False
 
@@ -670,6 +683,7 @@ class TestRevisaoReparoGuardaMeta:
         cwd = _repo(tmp_path, "rf3")
         tid = _abrir_l2(tmp_path, cwd, "s-f3")
         balde = _balde(cwd, "s-f3")
+        _adotar(balde, tid)  # D1 (2026-12-02): pipeline vivo e adotado
         (balde / "state.json").write_text('{"task_id": null, "status": "idle", "pipeline": []}',
                                           encoding="utf-8")
 

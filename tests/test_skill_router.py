@@ -28,10 +28,14 @@ def _task_viva_no_balde(balde):
         sys.path.insert(0, scripts)
     from transactional_state import HarnessDatabase
 
-    HarnessDatabase(balde).start_task(
+    banco = HarnessDatabase(balde)
+    task = banco.start_task(
         scope_id=str(balde), legacy_level="L2-bug", tier="L2", kind="bug",
         pipeline=["tdd"], prompt="x",
     )
+    # D1 (2026-12-02): pipeline vivo e adotado
+    banco.confirm_classification(task["task_id"], tier="L2", kind="bug", pipeline=["tdd"],
+                                 source="semantic", confidence=0.9)
 
 
 def _skill(sid, enabled=True, usage=0, aliases=None):
