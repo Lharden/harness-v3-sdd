@@ -6,18 +6,6 @@ Mirrors (idempotente, decidido por hash de conteudo):
   <cwd>/docs/specs/*.md           -> <vault>/wiki/specs/          (carimba frontmatter)
   <cwd>/docs/CONTEXT.md           -> <vault>/wiki/decisions/<repo>-context.md  (carimba)
   <raiz>/projects/<slug>/branches/*.seed.md -> <vault>/wiki/branches/  (carimba)
-  <repo>/.remember/today-X.md     -> <vault>/raw/inbox/<repo>--today-X.md
-  C:/.remember/today-X.md         -> <vault>/raw/inbox/maquina--today-X.md
-
-As notas diarias levam o rotulo do repositorio no nome: todo repo tem um
-`today-2026-08-06.done.md`, e com o nome da fonte so o de um repo sobrevivia no vault
-(medido em 2026-09-24: 33 versoes de 7 repos fora). O repo e o checkout DONO do `cwd`,
-o mesmo que da identidade ao balde: sessao em worktree espelha as notas do principal.
-
-Nota diaria tirada do inbox nao volta: conta como consumida se o manifesto registra a
-escrita e a pagina sumiu, ou se `raw/inbox/_processed/` tem copia de mesmo conteudo
-(com o nome novo ou o antigo). A segunda regra vive no vault e vale em qualquer maquina.
-Fonte com conteudo novo volta sempre.
 
 O CONTEXT.md gerado pela skill `discuss` ja e um registro de assimilacao em tres tiers
 (Locked/Deferred/Discretion). Espelha-lo para wiki/decisions/ faz a camada de decisao do
@@ -421,12 +409,6 @@ def glob_md(directory: Path, pattern: str = "*.md") -> list[Path]:
     return sorted(directory.glob(pattern)) if directory.is_dir() else []
 
 
-REMEMBER_GLOBAL = Path("C:/.remember")
-# Rotulo fixo do `.remember` global. Com o rotulo do `cwd`, cada repo copiaria a mesma
-# nota global para o inbox com o proprio prefixo.
-ROTULO_REMEMBER_GLOBAL = "maquina"
-
-
 def _raiz_do_repo(cwd: Path) -> Path | None:
     """Checkout DONO do `cwd` (num worktree, o principal), pela mesma regra do balde."""
     try:
@@ -439,34 +421,6 @@ def _raiz_do_repo(cwd: Path) -> Path | None:
     except Exception:
         return None
     return Path(raiz) if raiz else None
-
-
-def fontes_do_inbox(cwd: Path, remember_global: Path = REMEMBER_GLOBAL) -> dict[Path, str]:
-    """Notas `.remember/today-*.md` -> nome da pagina em `raw/inbox/`.
-
-    Fontes: o `.remember` do checkout dono do `cwd`, o do proprio `cwd` quando for outro
-    diretorio, e o global. O nome e `<rotulo>--<nome da fonte>`, com o rotulo da pasta
-    que contem o `.remember`: todo repo tem `today-2026-08-06.done.md`, e sem rotulo so
-    um deles sobrevivia no vault. O plugin remember escreve no checkout principal, e por
-    isso o dono entra: pelo `cwd` de um worktree, nenhuma nota era achada.
-    """
-    bases: list[tuple[Path, str]] = []
-    dono = _raiz_do_repo(cwd)
-    for projeto in ([dono] if dono else []) + [cwd]:
-        # Rotulo da PASTA, nao do repositorio: com `project_slug`, a nota do `.remember`
-        # de um worktree cairia na mesma pagina que a de mesmo nome do principal.
-        bases.append((projeto / ".remember", _slug_do_nome(projeto)))
-    bases.append((remember_global, ROTULO_REMEMBER_GLOBAL))
-    nomes: dict[Path, str] = {}
-    vistas: set[str] = set()
-    for base, rotulo in bases:
-        chave = os.path.normcase(os.path.realpath(base))
-        if chave in vistas:
-            continue
-        vistas.add(chave)
-        for fonte in glob_md(base, "today-*.md"):
-            nomes[fonte] = f"{rotulo}--{fonte.name}"
-    return nomes
 
 
 LOG_HEADER = """---
@@ -580,7 +534,6 @@ def sync(
     raiz: Path,
     manifesto: Path | None = None,
     eventos: list[str] | None = None,
-    remember_global: Path = REMEMBER_GLOBAL,
 ) -> dict[str, int]:
     """Executa o espelhamento. Retorna contagens de escritas por destino.
 
@@ -603,7 +556,6 @@ def sync(
     antes = None if lido is None else json.dumps(lido, sort_keys=True)
     registro: Registro = {} if lido is None else lido
     slug = project_slug(cwd)
-    notas = fontes_do_inbox(cwd, remember_global)
     comum = {"registro": registro, "eventos": eventos}
     counts = {
         "sessions": mirror(glob_md(harness_dir / "traces"), vault / "wiki" / "sessions", **comum),
@@ -622,13 +574,6 @@ def sync(
             project=slug,
             **comum,
         ),
-        "inbox": mirror(
-            list(notas),
-            vault / "raw" / "inbox",
-            rename=notas.__getitem__,
-            consumo=True,
-            **comum,
-        ),
         "branches": mirror(
             branch_seeds(raiz, cwd),
             vault / "wiki" / "branches",
@@ -643,7 +588,7 @@ def sync(
         append_log(
             vault,
             f"autosync: sessions:{counts['sessions']} specs:{counts['specs']} "
-            f"decisions:{counts['decisions']} inbox:{counts['inbox']} "
+            f"decisions:{counts['decisions']} "
             f"branches:{counts['branches']}",
         )
     return counts
@@ -695,8 +640,8 @@ def main() -> int:
     )
     for evento in eventos:
         logger.warning("%s", evento)
-    logger.info("sessions:%s specs:%s decisions:%s inbox:%s branches:%s",
-                counts["sessions"], counts["specs"], counts["decisions"], counts["inbox"],
+    logger.info("sessions:%s specs:%s decisions:%s branches:%s",
+                counts["sessions"], counts["specs"], counts["decisions"],
                 counts["branches"])
     return 0
 

@@ -138,7 +138,7 @@ class TestContratoDoRegistry:
     def test_absorvido_com_destino_real_passa(self, ars):
         assert ars.validate_registry(_registry(
             decisao="absorvido", o_que_veio="comprimir removendo filler",
-            absorvido_em="skills/compress-memory/compress.py:main"), {}) == []
+            absorvido_em="tools/wiki_lint.py"), {}) == []
 
     def test_capacidade_fora_do_vocabulario_reprova(self, ars):
         """Rotulo fora da lista e PIOR que rotulo ausente: parece declarado e nao
@@ -390,7 +390,7 @@ class TestReconcile:
         fake_claude({"outro": {"skills": {"a": "d"}}})
         _escreve_registry(tmp_path, _registry(
             id="caveman", decisao="absorvido", o_que_veio="comprimir sem perder o tecnico",
-            absorvido_em="skills/compress-memory/compress.py"))
+            absorvido_em="tools/wiki_lint.py"))
         achados = ars.command_reconcile(tmp_path)["achados"]
         assert not [a for a in achados if a["id"] == "caveman"]
 
@@ -399,7 +399,7 @@ class TestReconcile:
         fake_claude({"caveman": {"skills": {"a": "d" * 80}}})
         _escreve_registry(tmp_path, _registry(
             id="caveman", decisao="absorvido", o_que_veio="a ideia",
-            absorvido_em="skills/compress-memory/compress.py"))
+            absorvido_em="tools/wiki_lint.py"))
         achados = ars.command_reconcile(tmp_path)["achados"]
         assert [a["tipo"] for a in achados] == ["absorvido_mas_instalado"]
 

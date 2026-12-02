@@ -24,7 +24,6 @@ Todos operam sobre a **raiz do vault** via `--root`. Aponte para o seu vault
 | `design_scope.py` | Qual design doc governa um caminho, via `applies_to` declarado no front matter | `python tools/design_scope.py --changed --explain` |
 | `arsenal.py` | Registry das ferramentas **ativas**: contrato, reconciliação com o disco, orçamento de tokens do roster e colisão de gatilho | `python tools/arsenal.py budget --report` |
 | `orfaos.py` | Guarda de órfão: função pública sem caminho até uma raiz que o host execute. Reprova o que não estiver declarado em `orfaos.json` | `python tools/orfaos.py --report` |
-| `migrar_inbox_rotulado.py` | Migração única: renomeia as notas diárias legadas `raw/inbox/today-*.md` para `<repo>--today-*.md`, o nome que o `vault_sync` grava desde 2026-09-24. Ensaio por padrão; `--aplicar` exige `--backup` fora do vault; `--restaurar` desfaz. Rodar depois de instalar o plugin novo, em cada máquina | `python tools/migrar_inbox_rotulado.py --vault "$VAULT_PATH/AI-Brain" --repo <dir> [--repo <dir> ...]` |
 
 | `wiki_moc.py` | Gera o MOC raiz do AI-Brain (`wiki/00 MOC AI-Brain.md`), com o painel de saúde do `wiki_lint`. Rodar ao mudar as áreas do vault | `python tools/wiki_moc.py --root "$VAULT_PATH/AI-Brain" --write` |
 | `wiki_lint.py` | Health check read-only da wiki AI-Brain; é o painel de saúde do MOC e o formato que `graph_lint`, `arsenal`, `compendium`, `impact` e `design_scope` herdam. Rodar ao gerar o MOC ou ao suspeitar de deriva na wiki | `python tools/wiki_lint.py --root "$VAULT_PATH/AI-Brain" --report` |

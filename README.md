@@ -303,22 +303,6 @@ python scripts/diagnose_ollama.py [--model qwen3.5:9b]
 > Discovered as an orphan by the knowledge graph (nothing referenced it) —
 > this section is the missing edge.
 
-### `compress-memory` skill
-
-Safe compression for secondary memory files (recent.md, archive.md, today-*.md).
-Inspired by [caveman-compress](https://github.com/JuliusBrussee/caveman) but with
-hard blacklist for critical files (CLAUDE.md, MEMORY.md, specs, design docs,
-verification reports). Refuses any file with spec markers (Given/When/Then,
-[NEEDS CLARIFICATION], REQ-###). Always creates `.original.md` backup.
-
-```bash
-python skills/compress-memory/compress.py path/to/recent.md --dry-run
-python skills/compress-memory/compress.py path/to/recent.md --stats
-```
-
-Typical savings: 30-50% on prose-heavy memory files. Code, URLs, paths,
-versions, dates, headings, tables, and frontmatter are preserved verbatim.
-
 ### `state-lock` (file mutex for `state.json`)
 
 Cooperative `mkdir`-based mutex protecting `~/.claude/harness/state.json`
@@ -498,11 +482,9 @@ python scripts/migrate_state.py --dry-run  # report only, no writes
 
 ### Obsidian integration per machine
 
-`vault_sync.py` (mirrors traces, specs, `CONTEXT.md`, branch seeds and `.remember`
-daily notes into the vault on PreCompact) and the [`tools/`](tools/) vault utilities
-ship with the plugin. Daily notes land as `raw/inbox/<repo>--today-*.md`, one name per
-repository, and a note taken out of the inbox (deleted, or moved to `_processed/`) is
-not recreated until its source changes. A mirrored page that was
+`vault_sync.py` (mirrors traces, specs, `CONTEXT.md` and branch seeds
+into the vault on PreCompact) and the [`tools/`](tools/) vault utilities
+ship with the plugin. A mirrored page that was
 edited in the vault is never overwritten: a manifest outside the vault
 (`~/.claude/harness/vault-sync-manifest.json`) records the hash of what the sync wrote,
 and a page that no longer matches it is refused. Refusals and write failures go to
