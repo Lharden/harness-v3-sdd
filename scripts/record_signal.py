@@ -486,7 +486,7 @@ def main() -> int:
         # task nova que o usuario acabou de pedir.
         try:
             encerrada = banco.abandon_task(expect, reason=args.reason)
-        except Exception as exc:  # noqa: BLE001 - telemetria ja gravada; o erro vai escrito
+        except Exception as exc:  # telemetria ja gravada; o erro vai escrito
             logger.error("task %s NAO foi encerrada no harness.db: %s", expect, exc)
             return 1
         # A linha foi gravada com o status de antes do abandono. Regrava com o
