@@ -25,12 +25,15 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 GATILHOS = ("stop", "session-end", "session-start")
-PRAZO_TALVEZ_S = 5.0
-PRAZO_DETECCAO_S = 5.0
+# Pior caso do hook: sonda + `talvez` = 7 s, folgado sob o `timeout: 10` do `hooks.json` (o host mata sem log).
+PRAZO_TALVEZ_S = 4.0
+PRAZO_DETECCAO_S = 3.0
+VALIDADE_SEM_RESPOSTA_S = 600.0
 CAPACIDADE = "sinc-capacidade.json"
 LOG = "sinc-gancho.log"
 
@@ -83,20 +86,25 @@ def tem_auto(python: str, casa: str, raiz: str, *, sondar: Callable[[str, str], 
     if versao is not None:
         try:
             salvo = json.loads(arquivo.read_text(encoding="utf-8"))
-            if salvo.get("versao") == versao and salvo.get("python") == python and isinstance(salvo.get("auto"), bool):
-                return salvo["auto"]
+            if salvo.get("versao") == versao and salvo.get("python") == python:
+                if isinstance(salvo.get("auto"), bool):
+                    return salvo["auto"]
+                # sonda sem resposta (G1-29): vale 10 min, sem repetir o subprocesso a cada Stop
+                if salvo.get("auto") is None and time.time() < float(salvo.get("ate") or 0):
+                    return False
         except (OSError, ValueError, AttributeError):
             pass
     achou = sondar(python, casa)
-    if achou is None:
-        return False
     if versao is not None:
+        registro = {"versao": versao, "python": python, "auto": achou}
+        if achou is None:
+            registro["ate"] = time.time() + VALIDADE_SEM_RESPOSTA_S
         try:
             arquivo.parent.mkdir(parents=True, exist_ok=True)
-            arquivo.write_text(json.dumps({"versao": versao, "python": python, "auto": achou}), encoding="utf-8")
+            arquivo.write_text(json.dumps(registro), encoding="utf-8")
         except OSError as exc:
             _registrar("nao gravou %s: %s", CAPACIDADE, exc)
-    return achou
+    return bool(achou)
 
 
 def _com_prazo(fn: Callable[[], object], prazo_s: float) -> bool:

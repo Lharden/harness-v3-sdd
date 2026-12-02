@@ -292,3 +292,62 @@ def test_mh_sinc_auto_zero_desliga_tudo_sem_sonda(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stderr
     assert not (casa / "talvez-stop.json").exists()
     assert _sondas(raiz) == 0
+
+
+# ------------------------------------------------------------------------------------------- rodada 1 ----
+def _gancho():
+    spec = importlib.util.spec_from_file_location("sinc_gancho_r1", ROOT / "hooks" / "sinc_gancho.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_sonda_que_nao_conclui_tambem_e_cacheada_por_10_min(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """G1-29: se o `mh` nao e importavel pelo python da sonda, cada Stop nao pode pagar um subprocesso de ate 5 s.
+    O `None` fica no cache (mesma chave) por 10 min: dentro dele nao sonda e nao lanca; depois sonda de novo."""
+    raiz = _mh_falso(tmp_path / "mh-falso")
+    monkeypatch.setenv("HARNESS_DIR", str(tmp_path / "harness"))
+    mod = _gancho()
+    chamadas: list[int] = []
+
+    def sonda_muda(python: str, casa: str) -> None:
+        chamadas.append(1)
+
+    agora = [1000.0]
+    monkeypatch.setattr(mod.time, "time", lambda: agora[0])
+
+    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    agora[0] += 599
+    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    assert len(chamadas) == 1
+
+    agora[0] += 2  # passou de 10 min
+    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    assert len(chamadas) == 2
+
+
+def test_sonda_que_falha_nao_repete_a_cada_stop(tmp_path: Path) -> None:
+    """De ponta a ponta: o `sair --help` sai com erro; tres Stops seguidos, uma sonda so, e nada lancado."""
+    raiz = _mh_falso(tmp_path / "mh-falso")
+    (raiz / "mh" / "cli.py").write_text(
+        "import pathlib, sys\npathlib.Path(__file__).parent.joinpath('sondas').open('a').write('x\\n')\n"
+        "sys.exit(2)\n", encoding="utf-8")
+    casa = _casa(tmp_path, raiz)
+
+    for _ in range(3):
+        assert _stop(tmp_path, casa, raiz).returncode == 0
+
+    assert _sondas(raiz) == 1
+    assert not (casa / "talvez-stop.json").exists()
+
+
+def test_a_soma_dos_prazos_cabe_no_timeout_do_hooks_json() -> None:
+    """Sonda + `talvez` no pior caso tem de terminar antes do timeout do host, que mata o processo sem log."""
+    mod = _gancho()
+    hooks = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]
+    timeouts = [h["timeout"] for evento in ("Stop", "SessionStart") for g in hooks[evento] for h in g["hooks"]
+                if "sinc_gancho.py" in h["command"]]
+
+    assert len(timeouts) == 2
+    assert min(timeouts) > mod.PRAZO_DETECCAO_S + mod.PRAZO_TALVEZ_S
