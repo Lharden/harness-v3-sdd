@@ -55,10 +55,15 @@ def _papeis() -> dict[str, Any]:
         _log.warning("gpu.json com esquema desconhecido: ignorado")
         return {}
     try:
-        ident = _ler_json(os.path.join(casa, "maquina-id")).get("id")
-    except (OSError, ValueError, AttributeError) as exc:
+        identidade = _ler_json(os.path.join(casa, "maquina-id"))
+    except (OSError, ValueError) as exc:
         _log.warning("maquina-id ilegivel (%s: %s): gpu.json ignorado", type(exc).__name__, exc)
         return {}
+    # o criterio do `mh` (`perfil.identidade`): so o `id` de uma identidade do esquema 1 vale (M6)
+    if not isinstance(identidade, dict) or identidade.get("esquema") != ESQUEMA:
+        _log.warning("maquina-id com esquema desconhecido: gpu.json ignorado")
+        return {}
+    ident = identidade.get("id")
     if not isinstance(ident, str) or dados.get("maquina") != ident:
         _log.warning("gpu.json de outra maquina (%r, esta e %r): ignorado", dados.get("maquina"), ident)
         return {}

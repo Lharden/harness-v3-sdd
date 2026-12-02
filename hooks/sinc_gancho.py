@@ -64,12 +64,14 @@ def _versao_do_mh(raiz: str) -> str | None:
     return f"{st.st_size}:{st.st_mtime_ns}"
 
 
-def _sondar_auto(python: str, casa: str) -> bool | None:
-    """`--auto` aparece no `--help` do `sair`? `None` quando nao deu para saber (prazo, sem `mh` nesse python)."""
+def _sondar_auto(python: str, raiz: str) -> bool | None:
+    """`--auto` aparece no `--help` do `sair`? `None` quando nao deu para saber (prazo, sem `mh` nesse python).
+    Roda com `cwd` na raiz do `mh` (`mh-root`): o `-m` importa primeiro do cwd, e a sonda tem de ver o mesmo `mh` que o
+    `talvez` importa e lanca (I3 da revisao de GPU)."""
     try:
         r = subprocess.run(
             [python, "-m", "mh.cli", "maquina", "sair", "--help"], capture_output=True, text=True, encoding="utf-8",
-            errors="replace", stdin=subprocess.DEVNULL, cwd=casa, timeout=PRAZO_DETECCAO_S, check=False)
+            errors="replace", stdin=subprocess.DEVNULL, cwd=raiz, timeout=PRAZO_DETECCAO_S, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         _registrar("deteccao de --auto falhou: %s: %s", type(exc).__name__, exc)
         return None
@@ -79,7 +81,7 @@ def _sondar_auto(python: str, casa: str) -> bool | None:
     return "--auto" in (r.stdout or "")
 
 
-def tem_auto(python: str, casa: str, raiz: str, *, sondar: Callable[[str, str], bool | None] = _sondar_auto) -> bool:
+def tem_auto(python: str, raiz: str, *, sondar: Callable[[str, str], bool | None] = _sondar_auto) -> bool:
     """O `mh` desta maquina sabe `sair --auto`? Cache por versao do `mh` em `$HARNESS_DIR/sinc-capacidade.json`."""
     versao = _versao_do_mh(raiz)
     arquivo = _dir_harness() / CAPACIDADE
@@ -92,9 +94,9 @@ def tem_auto(python: str, casa: str, raiz: str, *, sondar: Callable[[str, str], 
                 # sonda sem resposta (G1-29): vale 10 min, sem repetir o subprocesso a cada Stop
                 if salvo.get("auto") is None and time.time() < float(salvo.get("ate") or 0):
                     return False
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, TypeError):  # T11: `ate` torto (lista, objeto) e cache ilegivel
             pass
-    achou = sondar(python, casa)
+    achou = sondar(python, raiz)
     if versao is not None:
         registro = {"versao": versao, "python": python, "auto": achou}
         if achou is None:
@@ -155,7 +157,7 @@ def disparar(gatilho: str, payload: dict | None = None) -> bool:
         except Exception as exc:
             _registrar("import do mh.maquina.sinc falhou: %s: %s", type(exc).__name__, exc)
             return False
-        if not tem_auto(sys.executable, casa, raiz):
+        if not tem_auto(sys.executable, raiz):
             _registrar("%s: o mh desta maquina nao tem `maquina sair --auto`: nao lanca", gatilho)
             return False
         cwd = Path(str(payload.get("cwd") or os.getcwd()))

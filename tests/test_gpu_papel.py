@@ -112,6 +112,15 @@ def test_sem_identidade_vale_como_ausente(casa: Path) -> None:
     assert gpu_papel.endpoint(PAPEL, CONSTANTE_ATUAL) == CONSTANTE_ATUAL
 
 
+@pytest.mark.parametrize("identidade", [{"id": "desktop"}, {"esquema": 2, "id": "desktop"}, ["desktop"]])
+def test_identidade_fora_do_esquema_1_vale_como_ausente(casa: Path, identidade: object) -> None:
+    """M6: o `id` so vale numa identidade do esquema 1, como no `mh` (`perfil.identidade`); senao o gpu.json cai."""
+    _gpu_json(casa)
+    (casa / "maquina-id").write_text(json.dumps(identidade), encoding="utf-8")
+
+    assert gpu_papel.endpoint(PAPEL, CONSTANTE_ATUAL) == CONSTANTE_ATUAL
+
+
 def test_endpoint_fora_do_loopback_e_ignorado(casa: Path, caplog: pytest.LogCaptureFixture) -> None:
     """G1-18: so loopback; o outro e ignorado com log, e o keep_alive do mesmo papel segue valendo."""
     _gpu_json(casa, endpoint="http://10.1.2.3:11434")

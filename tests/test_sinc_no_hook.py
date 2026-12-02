@@ -79,8 +79,10 @@ def _env(tmp_path: Path, casa: Path, raiz_mh: Path | None, **extra: str) -> dict
     env.pop("MH_SINC_AUTO", None)
     env.pop("PYTHONPATH", None)
     env.update(extra)
-    if raiz_mh is not None:
+    if raiz_mh is not None and "PYTHONPATH" not in extra:
         env["PYTHONPATH"] = str(raiz_mh)  # o python que sonda o `--help` importa o `mh` falso, como o do ambiente real
+    if not env.get("PYTHONPATH"):
+        env.pop("PYTHONPATH", None)  # `PYTHONPATH=""` no `extra`: sem PYTHONPATH nenhum
     return env
 
 
@@ -311,19 +313,19 @@ def test_sonda_que_nao_conclui_tambem_e_cacheada_por_10_min(tmp_path: Path, monk
     mod = _gancho()
     chamadas: list[int] = []
 
-    def sonda_muda(python: str, casa: str) -> None:
+    def sonda_muda(python: str, raiz: str) -> None:
         chamadas.append(1)
 
     agora = [1000.0]
     monkeypatch.setattr(mod.time, "time", lambda: agora[0])
 
-    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    assert mod.tem_auto("py", str(raiz), sondar=sonda_muda) is False
     agora[0] += 599
-    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    assert mod.tem_auto("py", str(raiz), sondar=sonda_muda) is False
     assert len(chamadas) == 1
 
     agora[0] += 2  # passou de 10 min
-    assert mod.tem_auto("py", "casa", str(raiz), sondar=sonda_muda) is False
+    assert mod.tem_auto("py", str(raiz), sondar=sonda_muda) is False
     assert len(chamadas) == 2
 
 
@@ -351,3 +353,35 @@ def test_a_soma_dos_prazos_cabe_no_timeout_do_hooks_json() -> None:
 
     assert len(timeouts) == 2
     assert min(timeouts) > mod.PRAZO_DETECCAO_S + mod.PRAZO_TALVEZ_S
+
+
+# --------------------------------------------------------------------------------- revisao final (I3, T11) ----
+def test_a_sonda_roda_na_raiz_do_mh_sem_pythonpath(tmp_path: Path) -> None:
+    """I3: o `-m` da sonda importa do cwd. Sem PYTHONPATH (o hook real nao tem), a sonda so acha o `mh` do `mh-root`
+    se roda com `cwd` nele; rodando na casa, nao acha, e o `talvez` nunca e chamado."""
+    raiz = _mh_falso(tmp_path / "mh-falso")
+    casa = _casa(tmp_path, raiz)
+
+    r = _stop(tmp_path, casa, raiz, PYTHONPATH="")
+
+    assert r.returncode == 0, r.stderr
+    assert _sondas(raiz) == 1
+    assert (casa / "talvez-stop.json").is_file(), _log(tmp_path)
+
+
+@pytest.mark.parametrize("ate", [["1"], {"x": 1}])
+def test_cache_com_ate_torto_sonda_de_novo_e_lanca(tmp_path: Path, ate: object) -> None:
+    """T11: um `sinc-capacidade.json` com `ate` torto (TypeError no `float`) nao desliga a sincronizacao ate o `mh`
+    mudar de versao: o cache e ignorado, a sonda roda de novo e o `talvez` e chamado."""
+    raiz = _mh_falso(tmp_path / "mh-falso")
+    casa = _casa(tmp_path, raiz)
+    harness = tmp_path / "harness"
+    harness.mkdir()
+    versao = _gancho()._versao_do_mh(str(raiz))
+    (harness / "sinc-capacidade.json").write_text(
+        json.dumps({"versao": versao, "python": sys.executable, "auto": None, "ate": ate}), encoding="utf-8")
+
+    r = _stop(tmp_path, casa, raiz)
+
+    assert r.returncode == 0, r.stderr
+    assert (casa / "talvez-stop.json").is_file(), _log(tmp_path)
