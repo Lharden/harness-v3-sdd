@@ -280,7 +280,7 @@ def state_json_da_sessao(payload):
     """
     if SCRIPTS_DIR not in sys.path:
         sys.path.insert(0, SCRIPTS_DIR)
-    import harness_paths  # noqa: PLC0415 - so no caminho que precisa dele
+    import harness_paths  # so no caminho que precisa dele
 
     balde = harness_paths.state_dir(
         HARNESS_DIR, payload.get("cwd") or None,
@@ -306,7 +306,7 @@ def passes_guards(prompt, state_json):
     if SCRIPTS_DIR not in sys.path:
         sys.path.insert(0, SCRIPTS_DIR)
     from classify_prompt import classify_prompt
-    from continuation_policy import NENHUMA, task_viva  # noqa: PLC0415
+    from continuation_policy import NENHUMA, task_viva
 
     nivel, _ = classify_prompt(p)
     return task_viva(os.path.dirname(state_json), nivel_do_prompt=nivel).resposta == NENHUMA
@@ -418,7 +418,7 @@ def emitir(payload, texto):
     provado e o motivo fica no log do router.
     """
     try:
-        import importlib.util  # noqa: PLC0415
+        import importlib.util
 
         caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "emit.py")
         spec = importlib.util.spec_from_file_location("harness_emit", caminho)

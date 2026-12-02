@@ -49,7 +49,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_sessions_index as bsi  # noqa: E402
+import build_sessions_index as bsi
 
 HOME = os.path.expanduser("~")
 DEFAULT_OUT = os.path.join(HOME, ".claude", "harness", "calib", "branch-labels.json")

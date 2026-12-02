@@ -29,7 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-import roteamento as rt  # noqa: E402
+import roteamento as rt
 
 TOOL = "mcp__ccd_session__spawn_task"
 FLAG = "roteamento-filha.flag"

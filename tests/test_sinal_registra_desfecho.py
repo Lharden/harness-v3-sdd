@@ -27,8 +27,8 @@ from pathlib import Path
 ROOT = Path(os.environ["HARNESS_PLUGIN_ROOT"])
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from migrate_state import recompute_aggregates  # noqa: E402
-from transactional_state import HarnessDatabase  # noqa: E402
+from migrate_state import recompute_aggregates
+from transactional_state import HarnessDatabase
 
 ENV_UTF8 = {**os.environ, "PYTHONUTF8": "1"}
 BUG = ["systematic-debugging", "tdd", "verify"]

@@ -2148,7 +2148,7 @@ def _handle_post_tool(payload: dict[str, Any], context) -> str:
             motivo = None if estado == "pendente" else (
                 "a task ja esta encerrada" if estado is None else f"o lancamento nasceu {estado}"
             )
-        except Exception as erro:  # noqa: BLE001 - qualquer falha vira aviso, nunca queda
+        except Exception as erro:  # qualquer falha vira aviso, nunca queda
             motivo = f"falha ao gravar no banco ({type(erro).__name__}: {erro})"
         comando = comando_de_evidencia(bucket, task["task_id"], task.get("kind"))
         # So promete captura quando ha um lancamento pendente que a captura vai

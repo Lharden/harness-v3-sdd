@@ -20,8 +20,8 @@ import pytest
 ROOT = Path(os.environ["HARNESS_PLUGIN_ROOT"])
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import harness_paths  # noqa: E402
-from transactional_state import HarnessDatabase  # noqa: E402
+import harness_paths
+from transactional_state import HarnessDatabase
 
 
 @pytest.fixture

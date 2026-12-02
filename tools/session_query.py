@@ -47,7 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hooks"))
-import skill_router as sr  # noqa: E402
+import skill_router as sr
 
 HOME = Path(os.path.expanduser("~"))
 DEFAULT_INDEX = HOME / ".claude" / "harness" / "sessions-index"

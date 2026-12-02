@@ -36,9 +36,9 @@ import pytest
 ROOT = Path(os.environ["HARNESS_PLUGIN_ROOT"])
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import continuation_policy  # noqa: E402
-import harness_paths  # noqa: E402
-from transactional_state import (  # noqa: E402
+import continuation_policy
+import harness_paths
+from transactional_state import (
     ACTIVE_STATUSES,
     TERMINAL_STATUSES,
     HarnessDatabase,

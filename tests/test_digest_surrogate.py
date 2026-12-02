@@ -27,8 +27,8 @@ SCRIPTS = ROOT / "scripts"
 HOOK = ROOT / "hooks" / "harness-transactional.py"
 
 sys.path.insert(0, str(SCRIPTS))
-import _escopo  # noqa: E402
-import harness_paths  # noqa: E402
+import _escopo
+import harness_paths
 
 
 def _carrega(nome: str):

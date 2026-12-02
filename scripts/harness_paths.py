@@ -465,7 +465,7 @@ def balde_repinado(balde: str | os.PathLike) -> dict | None:
             "projeto_atual": pin["project_slug"],
             "repinned_at": saidas[-1].get("repinned_at"),
         }
-    except Exception:  # noqa: BLE001 - o guarda nao pode ser quem quebra o CLI
+    except Exception:  # o guarda nao pode ser quem quebra o CLI
         return None
 
 

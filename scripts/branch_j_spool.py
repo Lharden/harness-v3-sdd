@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import branch_config  # noqa: E402
+import branch_config
 
 #: Começos de turno que não são prompt do usuário (REQ-003). Comparados por `startswith` literal depois de `lstrip()`.
 PREFIXOS = (

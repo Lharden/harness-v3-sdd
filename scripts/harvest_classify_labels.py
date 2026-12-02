@@ -60,8 +60,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from classify_prompt import classify_prompt  # noqa: E402
-from record_signal import actual_level  # noqa: E402
+from classify_prompt import classify_prompt
+from record_signal import actual_level
 
 HOME = os.path.expanduser("~")
 DEFAULT_ROOT = os.path.join(HOME, ".claude", "projects")

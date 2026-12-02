@@ -51,8 +51,8 @@ emit = _load("posttooluse_channel_emit", "hooks/emit.py")
 transactional = _load("posttooluse_channel_transactional", "hooks/harness-transactional.py")
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from harness_paths import ensure_state_dir  # type: ignore[import-not-found]  # noqa: E402
-from transactional_state import HarnessDatabase  # type: ignore[import-not-found]  # noqa: E402
+from harness_paths import ensure_state_dir  # type: ignore[import-not-found]
+from transactional_state import HarnessDatabase  # type: ignore[import-not-found]
 
 
 def _stdout_cru(saida: str) -> bool:

@@ -140,7 +140,7 @@ def task_viva(balde: str | Path, *, nivel_do_prompt: str | None = None) -> Pergu
         # pergunta roda em todo prompt (achado do /code-review).
         task = ler_task_corrente(balde, balde)
         viva = task is not None and continua(task, nivel_do_prompt=nivel_do_prompt)
-    except Exception as exc:  # noqa: BLE001 - a causa e o produto desta resposta
+    except Exception as exc:  # a causa e o produto desta resposta
         return Pergunta(DESCONHECIDA, erro=f"{type(exc).__name__}: {exc}")
     if viva:
         return Pergunta(VIVA, task=task)
