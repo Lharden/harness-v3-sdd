@@ -136,6 +136,20 @@ def _regerar_index_do_vault(vault) -> None:
     destino.write_text(modulo.build_index(Path(vault)), encoding="utf-8")
 
 
+def _sincronizar(payload: dict) -> None:
+    """SessionEnd: oferece o fim de sessao ao gatilho da sincronia entre as maquinas (REQ-F12, AC-5.7).
+
+    `sinc_gancho.disparar` nunca levanta nem bloqueia; o import aqui tambem e protegido, porque um defeito no gancho
+    nao pode impedir o fechamento da telemetria.
+    """
+    try:
+        import sinc_gancho  # mesma pasta; so este evento precisa dele
+
+        sinc_gancho.disparar("session-end", payload)
+    except Exception:
+        pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", default=None)
@@ -172,6 +186,7 @@ def main() -> int:
         )
     if event == "SessionEnd":
         _fechar_sessao(payload, root)
+        _sincronizar(payload)
     # PostCompact registra e fica calado. Ele nao tem canal para o modelo: a doc
     # (https://code.claude.com/docs/en/hooks, "Decision control") o poe em "None
     # — No decision control", o host descarta `systemMessage` e `continue`, e
