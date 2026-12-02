@@ -146,7 +146,6 @@ def build_index(root: Path, *, today: str | None = None) -> str:
         "- `~/.claude/harness/state.json` — estado runtime do harness",
         "- `~/.claude/plugins/local/harness4claude/` — executores do vault:",
         "  `scripts/vault_sync.py` (sync), `tools/wiki_lint.py` (lint), `tools/wiki_index.py` (indice)",
-        "- `.remember/` — buffer de sessão; espelhado para `raw/inbox/` pelo vault_sync",
         "",
         "## Como buscar",
         "",

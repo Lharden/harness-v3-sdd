@@ -202,47 +202,6 @@ def _equivalente(esperado: str, atual: str, *, carimbada: bool) -> bool:
     return esperado == atual
 
 
-PASTA_PROCESSADAS = "_processed"
-
-
-def _foi_consumida(
-    src: Path,
-    dst: Path,
-    conteudo: str,
-    anterior: dict[str, Any] | None,
-    *,
-    origem: str,
-    fonte_sha: str,
-    fonte_mtime: float,
-    carimbada: bool,
-) -> bool:
-    """A pagina AUSENTE ja cumpriu o papel e nao deve ser recriada?
-
-    Duas provas, e basta uma:
-
-    - `<pasta>/_processed/` tem copia de mesmo conteudo, com o nome da pagina ou o da
-      fonte (as processadas antes de 2026-09-24 tem o nome sem rotulo). Vive no vault:
-      vale em qualquer maquina e sobrevive a perda do manifesto.
-    - O manifesto registra que o sync escreveu esta pagina a partir desta mesma fonte,
-      com este mesmo conteudo, e ela sumiu: alguem a tirou dali.
-
-    Fonte com conteudo novo nunca e consumida: e trabalho novo. Registro de OUTRA fonte
-    no mesmo destino segue a regra de sempre: so a mais nova escreve.
-    """
-    processadas = dst.parent / PASTA_PROCESSADAS
-    for nome in dict.fromkeys((dst.name, src.name)):
-        copia = processadas / nome
-        if copia.is_file():
-            atual = copia.read_bytes().decode("utf-8", errors="replace")
-            if _equivalente(conteudo, atual, carimbada=carimbada):
-                return True
-    if anterior is None:
-        return False
-    if anterior.get("origem") == origem:
-        return anterior.get("fonte") == fonte_sha
-    return fonte_mtime <= float(anterior.get("mtime") or 0)
-
-
 def _espelhar(
     src: Path,
     dst: Path,
@@ -252,13 +211,8 @@ def _espelhar(
     project: str | None,
     registro: Registro,
     eventos: list[str],
-    consumo: bool = False,
 ) -> bool:
-    """Decide e executa a copia de UMA pagina. True se escreveu.
-
-    `consumo` liga a regra de pagina consumida (`_foi_consumida`) para destinos que sao
-    fila de trabalho, como `raw/inbox`: la, pagina que sumiu foi processada.
-    """
+    """Decide e executa a copia de UMA pagina. True se escreveu."""
     dados_fonte = src.read_bytes()
     fonte_sha = _sha(dados_fonte)
     # read_text faria a traducao universal de fim de linha; decodificar uma vez so
@@ -278,12 +232,6 @@ def _espelhar(
         registro[chave] = {
             "destino": _sha(dados_destino), "fonte": fonte_sha, "origem": origem, "mtime": fonte_mtime,
         }
-
-    if consumo and not dst.exists() and _foi_consumida(
-        src, dst, conteudo, anterior, origem=origem, fonte_sha=fonte_sha,
-        fonte_mtime=fonte_mtime, carimbada=bool(page_type),
-    ):
-        return False
 
     if dst.exists():
         dados_destino = dst.read_bytes()
@@ -337,7 +285,6 @@ def mirror(
     project: str | None = None,
     registro: Registro | None = None,
     eventos: list[str] | None = None,
-    consumo: bool = False,
 ) -> int:
     """Espelha cada source em dst_dir, pagina a pagina. Retorna nº de escritas feitas.
 
@@ -362,7 +309,7 @@ def mirror(
         try:
             if _espelhar(
                 src, dst, page_type=page_type, today=today, project=project,
-                registro=registro, eventos=eventos, consumo=consumo,
+                registro=registro, eventos=eventos,
             ):
                 copied += 1
         except OSError as exc:
