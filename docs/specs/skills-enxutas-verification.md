@@ -1,7 +1,7 @@
 # Verification Report — skills-enxutas
 
 **Date**: 2026-12-02
-**Status**: FAIL — um gap, a AC-005 na `verify-against-spec` (−34,9% contra o alvo de −35%); decisão do usuário pendente
+**Status**: FAIL fechado como dívida aceita — o único gap, a AC-005 na `verify-against-spec` (−34,9% contra o alvo de −35%), foi aceito pelo usuário em 2026-12-02 ("Sim, pode mandar"), com o ramo liberado para publicação
 **Spec**: docs/specs/skills-enxutas-spec-light.md
 **Plan**: plano aprovado na sessão de 2026-12-02 (não versionado); medição em docs/specs/skills-enxutas-medicao.md
 
@@ -75,7 +75,7 @@ Subagentes (passo 7b): só os dois medidores, que apenas leram. Nenhum arquivo d
 
 ## Gaps Encontrados
 
-- **AC-005, `verify-against-spec`**: −34,9% em tokens líquidos (delta bruto −35,0%), contra o alvo de −35%. O alvo foi estimativa minha, escrita na spec antes de medir. O que sobrou no SKILL.md é regra, receita e justificativa curta, e a regra do usuário manda manter isso ali. Cortar mais significaria mover justificativa curta só para bater o número. Ação: decisão do usuário, entre aceitar a marca (recomendado) e cortar mais.
+- **AC-005, `verify-against-spec`**: −34,9% em tokens líquidos (delta bruto −35,0%), contra o alvo de −35%. O alvo foi estimativa minha, escrita na spec antes de medir. O que sobrou no SKILL.md é regra, receita e justificativa curta, e a regra do usuário manda manter isso ali. Cortar mais significaria mover justificativa curta só para bater o número. **Decisão do usuário (2026-12-02): aceitar a marca como está**, a opção recomendada.
 - **Achados vencidos fora da decisão 2, levados ao usuário e não tocados**:
   - a `description` do frontmatter da HW ("pipeline v2", `write-a-prd`, `prd-to-plan`);
   - "Backward compatibility v3" em `references/detalhes.md` da HW ("`write-a-prd` ainda funciona").
@@ -84,4 +84,4 @@ Subagentes (passo 7b): só os dois medidores, que apenas leram. Nenhum arquivo d
 
 ## Próximos Passos
 
-Se o usuário aceitar a AC-005 como está, o gap fecha como dívida explícita aceita, e o lote segue para publicação pelo orquestrador. Se não aceitar, uma rodada de corte só na `verify-against-spec`, com a conferência e a medida de novo.
+O usuário aceitou a AC-005 como está, e o gap fecha como dívida explícita aceita. O lote segue para publicação pelo orquestrador (`mh integrar`). O lote "depois" (write-spec, design-doc, branch-out e assimilar, mais os dois textos vencidos da `harness-workflow`) ficou com sessão própria.
