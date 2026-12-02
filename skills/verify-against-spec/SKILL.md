@@ -12,7 +12,7 @@ metadata:
 
 # Verify Against Spec — Verificação de Cobertura de Spec
 
-Skill de fechamento que transforma o verify tradicional (testes passando, lint limpo) em uma auditoria de rastreabilidade completa: cada item da spec precisa ter evidência observável na implementação.
+Skill de fechamento que transforma o verify tradicional (testes passando, lint limpo) em uma auditoria de rastreabilidade completa: cada item da spec precisa ter evidência observável na implementação. O porquê de cada regra: `references/detalhes.md`; a origem e o texto substituído: `references/historico.md`.
 
 ## Quando ativar
 
@@ -39,7 +39,7 @@ verificação". O relatório desta skill é o arquivo que essa evidência cita.
 
 Ao final desta skill, cada um destes 6 pontos deve estar verificado com evidência:
 
-0. **Suposições que ainda valem** — cada `ASSUMPTION-nnn` da spec é conferida contra a realidade de hoje. Os pontos 1–5 perguntam *o requisito foi cumprido?*; este pergunta *o requisito ainda está correto?*. Requisito bem implementado sobre premissa caída passa nos outros cinco e continua errado.
+0. **Suposições que ainda valem** — cada `ASSUMPTION-nnn` da spec é conferida contra a realidade de hoje.
 1. **REQs com implementação observável** — todo REQ-### referenciado na spec aponta para arquivos e funções reais.
 2. **ACs com testes correspondentes** — cada acceptance criterion (Given/When/Then) tem pelo menos um teste que o exercita.
 3. **User stories implementadas** — P1 é obrigatório (100% coverage); P2/P3 geram warnings se incompletas mas não bloqueiam.
@@ -54,26 +54,7 @@ Ler `docs/specs/{feature-slug}.md`, `docs/specs/{feature-slug}-plan.md` e listar
 
 **Passo 2 — Extrair items da spec via parse**
 
-Usar regex para capturar cada REQ, AC, user story, boundary e success criterion. Exemplo de parse em Python:
-
-```python
-import re
-from pathlib import Path
-
-def parse_spec(spec_path: Path) -> dict:
-    text = spec_path.read_text(encoding="utf-8")
-    return {
-        "reqs": re.findall(r"^- REQ-(\d+):\s*(.+)$", text, re.M),
-        "acs": re.findall(r"^\s*AC-(\d+):\s*Given\s+(.+?)\s+When\s+(.+?)\s+Then\s+(.+)$", text, re.M),
-        "stories": re.findall(r"^###\s*(P[123])\s*User Story:\s*(.+)$", text, re.M),
-        "boundaries": re.findall(r"^- (ALWAYS|NEVER|ASK):\s*(.+)$", text, re.M),
-        "success": re.findall(r"^- Success:\s*(.+)$", text, re.M),
-        "clarifications": re.findall(r"\[NEEDS CLARIFICATION\]", text),
-        "assumptions": re.findall(
-            r"\*\*ASSUMPTION-(\d+)\*\*:\s*(.+?)\s*·.*?justifica:\s*(.+)$", text, re.M
-        ),
-    }
-```
+Usar regex para capturar cada REQ, AC, user story, boundary e success criterion, além dos `[NEEDS CLARIFICATION]` e das `ASSUMPTION-nnn` com o campo `justifica:`. Exemplo de parse: `references/detalhes.md`.
 
 **Passo 3 — Fail-fast em `[NEEDS CLARIFICATION]`**
 
@@ -89,20 +70,14 @@ Para cada REQ-### extraído, procurar nos arquivos de código (via `grep -r "REQ
 | `ORFAO` | procurei e **não existe** |
 | `NAO_OBSERVADO` | **não consegui verificar** — ferramenta faltando, ambiente indisponível, saída ilegível |
 
-**`NAO_OBSERVADO` não é `ORFAO`, e tratá-los como um só faz o report mentir nos dois sentidos**: reprova o que funciona mas não deu para conferir, e esconde que a própria verificação ficou incompleta. Quem lê "1 REQ órfão" vai atrás do código; quem lê "1 REQ não observado" vai atrás do ambiente. São trabalhos diferentes.
+**`NAO_OBSERVADO` não é `ORFAO`, e tratá-los como um só faz o report mentir nos dois sentidos**: reprova o que funciona mas não deu para conferir, e esconde que a própria verificação ficou incompleta.
 
-Todo `NAO_OBSERVADO` carrega **por que** não deu para observar. Sem isso ele vira um jeito educado de dizer "pulei".
-
-*Absorvido de QoderAI/better-harness (2026-08-13), cujo modelo de evidência declara: comportamento não observado NUNCA é pontuado.*
+Todo `NAO_OBSERVADO` carrega **por que** não deu para observar.
 
 **Passo 4b — Auditar cada `ASSUMPTION-nnn` contra a realidade atual**
 
 Os passos 4 e 5 checam a implementação contra o **objetivo**: o REQ foi cumprido?
 Este passo checa contra a **suposição**: o REQ ainda está correto?
-
-São perguntas diferentes e falham em momentos diferentes. Código que cumpre um
-requisito construído sobre uma premissa que deixou de valer passa nos passos 4 e
-5 sem um arranhão — e está errado.
 
 Para cada `ASSUMPTION-nnn` extraída no passo 2, um de três estados:
 
@@ -113,8 +88,7 @@ Para cada `ASSUMPTION-nnn` extraída no passo 2, um de três estados:
 | `NAO_OBSERVADO` | não consegui conferir, e **por quê** |
 
 Mesma disciplina de três estados do passo 4: "não deu para conferir" nunca é
-"está tudo bem". Suposição `por inferência` que fica `NAO_OBSERVADO` é o pior
-caso — ninguém confirmou quando foi escrita e ninguém confirmou agora.
+"está tudo bem".
 
 **Passo 4c — Raio de impacto de suposição falsa**
 
@@ -130,41 +104,30 @@ grep -rn "REQ-004\|REQ-011" --include='*.py' --include='*.js' .
 python tools/impact.py --files <arquivos do passo 1> --report
 ```
 
-`impact.py` já faz blast radius — a única novidade é a **entrada ser uma
-suposição em vez de um diff**.
-
 O report lista os REQ, AC, testes e arquivos que dependiam da premissa
 derrubada, e o veredito é `FAIL` com esse raio anexado.
 
 **Não re-execute nada automaticamente.** O relatório diz o que está em risco;
-quem decide o que refazer é o usuário. Re-execução automática sobre suposição
-quebrada é como se perde um dia de trabalho em silêncio.
+quem decide o que refazer é o usuário.
 
 Suposição já riscada (`~~ASSUMPTION-nnn~~ FALSA em …`) é histórico: não entra na
-auditoria de novo, e não some do arquivo. É o que impede alguém de reintroduzir
-a mesma premissa daqui a três meses.
+auditoria de novo, e não some do arquivo.
 
 Se a spec não tem seção `## Suposições` (spec antiga, anterior a 2026-08-26),
 registre `NAO_OBSERVADO` para o passo inteiro com o motivo "spec sem ledger de
 suposições" — não invente as suposições retroativamente.
 
-*Absorvido de @0xWast3 (2026-08-26): o nó de auditoria checa a saída contra a
-suposição que a justificou, não contra o objetivo. Irmão do buraco
-`human_approvals` em `wiki/decisions/estado-duravel-do-pipeline.md`.*
-
 **Passo 5 — Verificar cada AC com teste correspondente**
 
 Para cada AC-### procurar em `tests/` por um `test_*` cujo nome, docstring ou comentário referencie o AC. Rodar o teste isoladamente para confirmar que passa. Registrar mapeamento AC→test_file:test_function.
 
-**Teste que passa não prova nada sozinho — prove que ele sabe falhar.** Um teste que passaria de qualquer jeito é indistinguível de um teste correto enquanto o código estiver certo, e some no dia em que o código quebrar. Para todo teste novo de AC ou de regressão, o ciclo completo:
+**Teste que passa não prova nada sozinho — prove que ele sabe falhar.** Para todo teste novo de AC ou de regressão, o ciclo completo:
 
 ```
 escrever → rodar (passa) → REVERTER a correção → rodar (TEM que falhar) → restaurar → rodar (passa)
 ```
 
 Se ele passa com a correção revertida, ele não testa a correção. Registre no report que o red-green foi verificado, não só que o teste passa.
-
-É a mesma ideia que o `health-check.sh` já aplica a hooks — o meta-teste troca o hook por `INERT_HOOK` e exige que o health-check reprove. Aqui ela vale para o teste em vez do detector: em ambos, o que se prova é que a coisa **detecta ausência**, não que ela roda.
 
 **Passo 6 — Verificar boundaries via hookify**
 
@@ -176,7 +139,7 @@ Para cada métrica declarada (ex: "latência < 100ms", "coverage > 80%"), execut
 
 **Passo 7b — Se algum artefato veio de subagente, conferir o diff**
 
-Relatório de subagente é afirmação, não evidência. Um agente que diz "implementei X e os testes passam" pode ter tocado outro arquivo, tocado nenhum, ou passado por um caminho diferente do que descreve — e nada disso aparece no texto que ele devolve.
+Relatório de subagente é afirmação, não evidência.
 
 Antes de contar qualquer entrega de subagente como verificada:
 
@@ -186,8 +149,6 @@ git diff                    # e o que exatamente foi escrito
 ```
 
 Confira que os arquivos alterados são os que o relatório diz, e que a mudança faz o que ele afirma. Divergência entre relatório e diff é gap, e entra no report como tal.
-
-O princípio já valia ("não tome relatório de agente pelo valor de face"); o que faltava era a ação que o torna conferível.
 
 **Passo 7c — Conferir o escopo declarado contra o que o diff tocou**
 
@@ -218,108 +179,15 @@ Escrever `docs/specs/{feature-slug}-verification.md` no formato da seção "Repo
 
 ## Fail-fast em [NEEDS CLARIFICATION]
 
-Se a spec contém marcadores `[NEEDS CLARIFICATION]` não resolvidos, ABORTAR imediatamente a verificação. Motivo: não é possível medir coverage contra requisitos ambíguos. O harness deve voltar ao step `write-spec` (ou `discuss` em L2) para resolver as ambiguidades e só então reentrar em `verify-against-spec`.
-
-Mensagem de abort recomendada:
-
-```
-FAIL: Spec contém N markers [NEEDS CLARIFICATION] não resolvidos.
-Resolva as ambiguidades antes de verificar coverage:
-  - linha 42: [NEEDS CLARIFICATION: timeout em ms ou s?]
-  - linha 78: [NEEDS CLARIFICATION: quem recebe o erro?]
-Ação: reentrar em write-spec ou discuss para alinhar, depois reexecutar verify-against-spec.
-```
+Se a spec contém marcadores `[NEEDS CLARIFICATION]` não resolvidos, ABORTAR imediatamente a verificação. Motivo: não é possível medir coverage contra requisitos ambíguos. O harness deve voltar ao step `write-spec` (ou `discuss` em L2) para resolver as ambiguidades e só então reentrar em `verify-against-spec`. Mensagem de abort recomendada: `references/relatorio.md`.
 
 ## Report Format
 
-O arquivo `docs/specs/{feature-slug}-verification.md` deve seguir este layout com tabelas Markdown:
+O arquivo `docs/specs/{feature-slug}-verification.md` segue o modelo de `references/relatorio.md` (abra-o ao escrever), com tabelas Markdown nesta ordem: cabeçalho (Date, Status, Spec, Plan), REQs Coverage, Suposições (com o bloco "Raio de ASSUMPTION-nnn" para cada `FALSA`), ACs Coverage, User Stories Coverage, Boundaries Coverage, Success Criteria, Nível de garantia, Gaps Encontrados, Próximos Passos.
 
-```markdown
-# Verification Report — {feature-slug}
-
-**Date**: 2026-04-10
-**Status**: PASS | PARTIAL | FAIL
-**Spec**: docs/specs/{feature-slug}.md
-**Plan**: docs/specs/{feature-slug}-plan.md
-
-## REQs Coverage
-
-| REQ    | Descrição                    | Evidência                       | Status |
-|--------|------------------------------|---------------------------------|--------|
-| REQ-01 | Validar input do usuário     | src/validator.py:42             | PASS   |
-| REQ-02 | Persistir em SQLite          | src/db.py:18                    | PASS   |
-| REQ-03 | Log estruturado              | —                               | FAIL   |
-
-## Suposições
-
-| ASSUMPTION | Condição                          | Justifica       | Evidência                    | Estado         |
-|------------|-----------------------------------|-----------------|------------------------------|----------------|
-| A-001      | payload nunca passa de 1 MB       | REQ-04, AC-02   | src/upload.py:31 (cap 1 MB)  | VALE           |
-| A-002      | auth v2 já migrado em produção    | REQ-07          | —                            | NAO_OBSERVADO  |
-
-Estado `FALSA` obriga o bloco abaixo; sem ele o report não é conclusivo.
-
-### Raio de ASSUMPTION-002 (FALSA)
-
-Saída de `python tools/impact.py --files src/auth.py --report`:
-
-| Afetado          | Tipo    | Como chegou                       |
-|------------------|---------|-----------------------------------|
-| REQ-07           | direto  | campo `justifica:` da suposição   |
-| tests/test_auth.py | grafo | importa src/auth.py               |
-
-Decisão de refazer é do usuário — este report não re-executa nada.
-
-## ACs Coverage
-
-| AC    | Given/When/Then (resumo)       | Teste                              | Status |
-|-------|--------------------------------|------------------------------------|--------|
-| AC-01 | input vazio → erro 400         | tests/test_api.py::test_empty      | PASS   |
-| AC-02 | input válido → 201 + body      | tests/test_api.py::test_valid      | PASS   |
-
-## User Stories Coverage
-
-| Story     | Prioridade | Implementada | Notas                   |
-|-----------|-----------|--------------|-------------------------|
-| Story A   | P1        | SIM          | —                       |
-| Story B   | P2        | PARCIAL      | Falta edge case de null |
-
-## Boundaries Coverage
-
-| Rule                              | Tipo    | Verificação          | Status |
-|-----------------------------------|---------|----------------------|--------|
-| NEVER: commitar secrets           | NEVER   | hookify warn-secrets | PASS   |
-| ALWAYS: logar erros via logging   | ALWAYS  | hookify warn-print   | PASS   |
-
-## Success Criteria
-
-| Critério             | Target    | Medido    | Status |
-|----------------------|-----------|-----------|--------|
-| Latência por request | < 100 ms  | 73 ms     | PASS   |
-| Test coverage        | > 80%     | 87%       | PASS   |
-
-## Nível de garantia
-
-A spec declara o que a entrega poderá ser afirmada como fazendo. Aqui se confere
+**Nível de garantia.** A spec declara o que a entrega poderá ser afirmada como fazendo. Aqui se confere
 o outro lado: o que foi construído sustenta essa frase, e nada no README, release
-note ou docstring afirma mais que ela.
-
-| Afirmação da spec | O que sustenta | Status |
-|---|---|---|
-| Registro de auditoria e rastreabilidade | hash por versão + evidência ausente marcada como indisponível | SUSTENTA |
-| — | README diz "reprodução garantida"; nada recria ambiente | EXCEDE |
-
-`EXCEDE` é gap, e o conserto quase nunca é código: é a frase.
-
-## Gaps Encontrados
-
-- **REQ-03** (log estruturado): nenhum `logger.info` encontrado em `src/`. Ação: implementar ou mover para próxima iteração.
-- **Story B** (edge case null): cobrir em test_b_null_input. Ação: adicionar teste ou documentar como known limitation.
-
-## Próximos Passos
-
-Se Status=PARTIAL ou FAIL, invocar `closure-plan` para registrar gaps e decidir entre iterar, fazer follow-up task, ou aceitar dívida explícita.
-```
+note ou docstring afirma mais que ela. `EXCEDE` é gap, e o conserto quase nunca é código: é a frase.
 
 ## Princípios
 
@@ -339,6 +207,10 @@ Produz **dois outputs**:
    - `PARTIAL` — P1 completo mas P2/P3 com warnings. Aceitável para avançar com closure-plan documentando gaps.
    - `FAIL` — qualquer REQ órfão, AC P1 sem teste, boundary violada, success criterion não atingido, ou clarifications pendentes. Bloqueia o encerramento.
 
+Esta skill fecha os pipelines L1-feature, L1-refactor e L2-docs (tabela "Pipelines" da
+`harness-workflow`); `PARTIAL` e `FAIL` seguem para o `docs/closure-plan.md` da seção
+"verify (com gap-closure)" de lá.
+
 ## Passo final — propor verbetes ao compêndio
 
 Depois de emitir `VERIFY_STATUS`, e **apenas quando o vault AI-Brain existir**, olhe a
@@ -349,34 +221,7 @@ Confira o que já está catalogado:
 python "$CLAUDE_PLUGIN_ROOT/tools/compendium.py" --root "$VAULT_PATH/AI-Brain" check
 ```
 
-O que propor, e o que não propor:
-
-- **Proponha** o que tem nome próprio e limite conhecido — técnica que você escolheu,
-  métrica que mediu, padrão que aplicou. Especialmente **conceito multi-palavra**
-  ("chunking semântico", "degradação graciosa", "banda de confiança"): a varredura de
-  token do `compendium.py candidates` não os pega, ela acha sigla. É exatamente por isso
-  que existem duas redes, e esta é a que cobre o buraco da outra.
-- **Não proponha** nome de arquivo, identificador, produto ou sigla de infraestrutura.
-  São vocabulário de ferramenta, e a fila de triagem já vive cheia deles.
-
-Apresente cada proposta com os três campos que ninguém consegue reconstruir depois:
-**intuição**, **onde apareceu no código desta tarefa** (`arquivo:símbolo` real, que o
-`check` verifica) e **quando não usar**. Se você não consegue escrever o terceiro, o
-conceito ainda não está entendido o bastante para virar verbete — diga isso em vez de
-preencher.
+O que propor, o que não propor e os três campos de cada proposta: `references/compendio.md`.
 
 **Nada entra sozinho.** A proposta vai ao usuário; quem edita `compendio/terms.toml` é
 ele. Este passo nunca altera o `VERIFY_STATUS`.
-
-## Integração com pipeline
-
-Fluxo típico em pipelines L1 e L2 do Harness v3:
-
-```
-L1: classify → write-spec-light → prd-to-plan → tdd → verify-against-spec → [DONE ou closure-plan + iteração]
-L2: classify → discuss → write-spec → validate-plan → tdd → verify-against-spec → [DONE ou closure-plan + iteração]
-```
-
-Em ambos os casos, `verify-against-spec` é o penúltimo step. Se `VERIFY_STATUS=PASS`, o pipeline chega a `DONE`. Se `PARTIAL` ou `FAIL`, o `harness-workflow` invoca `closure-plan` para decidir o próximo movimento (iterar mais uma rodada, abrir follow-up, ou aceitar débito técnico).
-
-Esta skill é o garantidor final da rastreabilidade spec-driven: sem ela, o Harness v3 degenera para o v2 tradicional, onde "testes verdes" é confundido com "spec cumprida".
