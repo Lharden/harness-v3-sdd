@@ -160,16 +160,23 @@ CAMPOS_MEDIVEIS = {
     "tokens_reais": "arsenal budget",
 }
 
-# Teto do orçamento. 12.000 deixa ~4k de folga sobre a linha de base pós-poda
-# (~7.9k medidos em 2026-08-12). Recalibrar quando a poda da Fase 2 terminar.
+# Teto do orçamento. 12.000 deixava ~4k de folga sobre a linha de base pós-poda
+# (~7.9k em 2026-08-12), contada ainda com chars/4. Com a razão medida (abaixo),
+# o roster de 2026-12-02 dá ~13,6k e passa do teto: o estouro é real, não
+# defeito do instrumento. Decisão do usuário em 2026-12-02: o teto fica; cortar
+# o roster ou subir o teto, com o motivo escrito, é decisão dele.
 TETO_TOKENS_PADRAO = 12_000
 
 # O roster injeta uma linha "- <id>: <description>" por skill. 5 chars de
 # moldura por linha, medidos no formato real, não chutados.
 MOLDURA_CHARS = 5
-# Aproximação declarada, não medida: nenhum tokenizador roda aqui. Toda saída
-# que usa isto reporta ANTES o número de chars, que é exato e conferível.
-CHARS_POR_TOKEN = 4
+# Nenhum tokenizador roda aqui; a razão vem do de produção. Medida em
+# 2026-12-02 com claude-opus-5-5 sobre o roster real: 2,42 chars/token nas
+# descrições em português e 2,87 nas em inglês. 2,4 não subestima nenhuma das
+# duas — um teto não pode contar a menos. Método e números no teste
+# tests/test_arsenal.py::TestBudget::test_estimativa_nao_subestima_o_roster_medido.
+# Toda saída que usa isto reporta ANTES o número de chars, que é exato.
+CHARS_POR_TOKEN = 2.4
 
 # Colisão ENTRE plugins e colisão DENTRO de um plugin não são o mesmo problema,
 # e um limiar só as mistura.
@@ -554,8 +561,8 @@ def catalogo() -> dict[str, dict]:
 def custo_oficial(entrada: dict) -> int | None:
     """`always_on` do catálogo: os tokens que o plugin cobra por sessão, medidos na fonte.
 
-    Preferido sobre a aproximação chars/4 porque é fato, não estimativa — e fato
-    vem do disco. Conferido em 2026-08-12 contra a medição local: no item
+    Preferido sobre a aproximação por chars porque é fato, não estimativa — e fato
+    vem do disco. Conferido em 2026-08-12 contra a estimativa local, ainda chars/4: no item
     dominante (data-engineering) bate em 3% (3.751 oficial vs 3.876 estimado);
     nos pequenos desvia até 2x, porque hooks e comandos entram de forma diferente
     na conta da Anthropic. Só cobre plugin de marketplace — plugin local e skill

@@ -553,8 +553,28 @@ class TestBudget:
         assert all("fonte_do_custo" in r for r in res["ranking"])
         assert res["ranking"][0]["fonte_do_custo"] == "estimado"
 
+    def test_estimativa_nao_subestima_o_roster_medido(self, ars):
+        """A razao chars/token vem do tokenizador de producao, nao de suposicao.
+
+        Ate 2026-12-02 era chars/4, "aproximacao declarada, nao medida", e o roster
+        custava ~1,5x o estimado. Medido nesse dia com claude-opus-5-5: um subagente
+        le, com Read, o texto exato que `custo_skill` conta ("- <id>: <description>"),
+        e o custo e o delta de `usage` entre leituras, menos a calibracao (arquivo de
+        1 linha = 138 tok; 500 linhas vazias = 3 tok por linha). Duas rodadas, deltas
+        identicos:
+          - 17 skills do harness4claude (PT): 6 367 chars = 2 626 tok (2,42 chars/tok);
+          - os outros 16 plugins estimados (ingles): 9 056 chars = 3 155 tok (2,87).
+
+        Um teto nao pode contar a menos: nenhum grupo medido fica abaixo do real.
+        E nao pode inflar sem limite: o total fica a ate 15% do medido.
+        """
+        medidos = {6367: 2626, 9056: 3155}
+        for chars, reais in medidos.items():
+            assert ars.tokens(chars) >= reais, f"{chars} chars: estimado {ars.tokens(chars)}, medido {reais}"
+        assert sum(ars.tokens(c) for c in medidos) <= 1.15 * sum(medidos.values())
+
     def test_custo_do_catalogo_ganha_da_estimativa(self, ars, fake_claude, tmp_path, monkeypatch):
-        """always_on do catalogo e FATO medido na fonte; chars/4 e estimativa.
+        """always_on do catalogo e FATO medido na fonte; chars/CHARS_POR_TOKEN e estimativa.
         Fato ganha — e no item dominante os dois batem em 3%."""
         fake_claude({"p": {"skills": {"s": "d" * 400}}})
         cat = tmp_path / "catalogo.json"
