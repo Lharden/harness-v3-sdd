@@ -287,7 +287,7 @@ harness4claude leva ~21 min e por isso nunca se autoverifica.
 |---|---|
 | Monitor, Workflow e Agent assíncrono como evidência | não produzem saída de teste; só Bash/PowerShell passam por `is_trusted_verification` |
 | Job em segundo plano que escreve na árvore depois da evidência, sem toque | lacuna anterior (grill #52 da `magical-shamir`), do mesmo tipo que `shell-placeholder` |
-| Digesto de árvore para `shell-placeholder` | `portao-mede-atividade` §3 |
+| ~~Digesto de árvore para `shell-placeholder`~~ | **entregue** em `fix/portao-mede-a-arvore` (2026-12-02): `scripts/digesto_arvore.py`, ver `docs/specs/turno-operacional-diagnostico.md` |
 | Editar `contract/schemas/` | R4 do bloco "Mãe por ramo": a árvore validada é a do `master-harness` |
 
 ## Discretion — Claude decide
