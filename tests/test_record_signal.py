@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -323,3 +324,72 @@ def test_build_task_marca_atribuicao_incompleta(rec, tmp_path):
                           harness_dir=tmp_path)
     assert task["files_modified"] == 1
     assert task["atribuicao_incompleta"] is True
+
+
+# --- sobra de signals.json.tmp-<pid> (incidente de 13/11/2026) ---------------
+
+_TASK_SOBRA = {"task_id": "t-sobra", "classification": "L1-feature",
+               "classification_meta": {}, "pipeline_completed": True}
+
+
+def _sobras(d):
+    return sorted(p.name for p in d.glob("signals.json.tmp*"))
+
+
+def _com_signals_previo(rec, d):
+    rec.record(d, {**_TASK_SOBRA, "task_id": "t-previo"})
+    return (d / "signals.json").read_bytes()
+
+
+def test_record_replace_falha_nao_deixa_tmp(rec, tmp_path, monkeypatch):
+    antes = _com_signals_previo(rec, tmp_path)
+
+    def _boom(*_a, **_k):
+        raise OSError("leitor concorrente")
+
+    monkeypatch.setattr(rec.os, "replace", _boom)
+    with pytest.raises(OSError):
+        rec.record(tmp_path, dict(_TASK_SOBRA))
+    assert _sobras(tmp_path) == []
+    assert (tmp_path / "signals.json").read_bytes() == antes
+
+
+def test_record_dump_falha_no_meio_nao_deixa_tmp(rec, tmp_path, monkeypatch):
+    antes = _com_signals_previo(rec, tmp_path)
+
+    def _dump_quebrado(_obj, fh, **_k):
+        fh.write("{ truncado")
+        raise OSError("disco")
+
+    monkeypatch.setattr(rec.json, "dump", _dump_quebrado)
+    with pytest.raises(OSError):
+        rec.record(tmp_path, dict(_TASK_SOBRA))
+    assert _sobras(tmp_path) == []
+    assert (tmp_path / "signals.json").read_bytes() == antes
+
+
+def test_record_gravacao_normal_bytes_identicos(rec, tmp_path):
+    out = rec.record(tmp_path, dict(_TASK_SOBRA))
+    esperado = json.dumps(out, indent=2, ensure_ascii=False).encode("utf-8")
+    # escrita em modo texto: no Windows LF vira CRLF (nao muda no conserto)
+    gravado = (tmp_path / "signals.json").read_bytes().replace(b"\r\n", b"\n")
+    assert gravado == esperado
+    assert _sobras(tmp_path) == []
+
+
+def test_record_apaga_sobra_velha(rec, tmp_path):
+    velhas = [tmp_path / "signals.json.tmp-99999", tmp_path / "signals.json.tmp"]
+    for p in velhas:
+        p.write_text("{ truncado", encoding="utf-8")
+        duas_horas = time.time() - 7200
+        os.utime(p, (duas_horas, duas_horas))
+    out = rec.record(tmp_path, dict(_TASK_SOBRA))
+    assert _sobras(tmp_path) == []
+    assert [t["task_id"] for t in out["tasks"]] == ["t-sobra"]
+
+
+def test_record_mantem_sobra_nova(rec, tmp_path):
+    nova = tmp_path / "signals.json.tmp-99999"
+    nova.write_text("{ em voo", encoding="utf-8")
+    rec.record(tmp_path, dict(_TASK_SOBRA))
+    assert _sobras(tmp_path) == ["signals.json.tmp-99999"]
