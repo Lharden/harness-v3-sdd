@@ -27,8 +27,11 @@ Regras, na ordem (design `docs/specs/ambiente-isolado-design.md`, componente 2):
    (`tempfile.gettempdir()`) mora dentro da pasta-mae dela. A prova dinamica monta um venv por base em
    `<execucao>/<host>/venv` e redireciona o TEMP de cada rodada para `<execucao>/<host>/<rodada>/tmp`: o venv e a
    rodada sao irmaos na pasta do host, e o venv nunca fica dentro do TEMP da rodada (medido no lote 3-B, item 3.3).
-2. Todos os argumentos de caminho comecam por um prefixo de `isentos` (no MH, `tests/s1`, que roda no `.venv-s1`):
-   aceita.
+2. Todos os argumentos de caminho comecam pelo mesmo prefixo de `ambientes` (caminho -> pasta; no MH, `tests/s1` ->
+   `.venv-s1`, lido do `suites.toml`): o ambiente exigido passa a ser `<raiz>/<essa pasta>` em vez de `<raiz>/<pasta>`,
+   e a regra 3 confere contra ele. Misturar esse caminho com outros cai no ambiente padrao e nao se mistura.
+   `isentos` (todos os argumentos sob um prefixo dele: aceita sem conferir o interpretador) segue valendo para quem o
+   declara, mas isenta a conferencia: o MH deixou de usa-lo em 2026-12-02, porque `tests/s1` no `.venv` (3.11) dava 1 ulp.
 3. `sys.prefix` diferente de `<raiz>/<pasta>`: recusa, nomeando o interpretador usado, a versao e o comando certo.
 4. `PYTHONPATH` nao vazio: recusa (o isolamento voltaria por ele).
 
@@ -83,10 +86,19 @@ def _isento(rel: str, isentos: Iterable[str]) -> bool:
     return any(rel == p or rel.startswith(p.rstrip("/") + "/") for p in isentos)
 
 
+def _pasta_exigida(rels: list[str] | None, padrao: str, ambientes: Mapping[str, str]) -> str:
+    """A pasta do ambiente que a sessao exige: a do caminho de `ambientes` que cobre TODOS os argumentos, senao `padrao`."""
+    for caminho, pasta in ambientes.items():
+        if rels and all(_isento(r, (caminho,)) for r in rels):
+            return pasta
+    return padrao
+
+
 def motivo_da_recusa(*, raiz: Path, pasta: str = ".venv", isentos: Iterable[str] = (), args: Iterable[str] = (),
                      invocacao: Path | None = None, prefixo: str | None = None, executavel: str | None = None,
                      versao: str | None = None, env: Mapping[str, str] | None = None,
-                     temporaria: str | None = None, comando: Iterable[str] = ()) -> str | None:
+                     temporaria: str | None = None, comando: Iterable[str] = (),
+                     ambientes: Mapping[str, str] | None = None) -> str | None:
     """None se a sessao pode rodar; senao, a mensagem da recusa. Funcao pura: tudo o que le chega por argumento, com o
     processo atual como padrao."""
     env = os.environ if env is None else env
@@ -95,6 +107,8 @@ def motivo_da_recusa(*, raiz: Path, pasta: str = ".venv", isentos: Iterable[str]
     versao = ".".join(map(str, sys.version_info[:3])) if versao is None else versao
     invocacao = Path.cwd() if invocacao is None else Path(invocacao)
     isentos = tuple(isentos)
+    rels = _caminhos(args, invocacao, raiz)
+    pasta = _pasta_exigida(rels, pasta, ambientes or {})
     certo = python_do_ambiente(raiz, pasta)
     sugestao = " ".join([str(certo), "-m", "pytest", *comando])
 
@@ -106,7 +120,6 @@ def motivo_da_recusa(*, raiz: Path, pasta: str = ".venv", isentos: Iterable[str]
         return (f"{PROVA_VENV}={prova} nao e o venv desta sessao ({prefixo}) ou a pasta temporaria ({temporaria}) "
                 f"nao mora ao lado dele: a prova dinamica roda no venv que ela mesma monta. Nada rodou.")
 
-    rels = _caminhos(args, invocacao, raiz)
     if isentos and rels and all(_isento(r, isentos) for r in rels):
         return None
 
@@ -120,11 +133,13 @@ def motivo_da_recusa(*, raiz: Path, pasta: str = ".venv", isentos: Iterable[str]
     return None
 
 
-def conferir(config, raiz: Path, pasta: str = ".venv", isentos: tuple[str, ...] = ()) -> None:
+def conferir(config, raiz: Path, pasta: str = ".venv", isentos: tuple[str, ...] = (),
+             ambientes: Mapping[str, str] | None = None) -> None:
     """Chamada no `pytest_configure` de cada `tests/conftest.py`: `UsageError` com o comando certo, ou nada."""
     import pytest
 
     motivo = motivo_da_recusa(raiz=Path(raiz), pasta=pasta, isentos=isentos, args=config.args,
-                              invocacao=config.invocation_params.dir, comando=config.invocation_params.args)
+                              invocacao=config.invocation_params.dir, comando=config.invocation_params.args,
+                              ambientes=ambientes)
     if motivo:
         raise pytest.UsageError(motivo)

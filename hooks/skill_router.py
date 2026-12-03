@@ -16,13 +16,20 @@ import time
 import urllib.parse
 import urllib.request
 
+# O endpoint e o keep_alive vem do `gpu.json` desta maquina (programa GPU por maquina, REQ-F9); o `skill_router` e
+# carregado por caminho (o `branch_sensor` o faz), entao a pasta dele entra no path antes do import irmao.
+_AQUI = os.path.dirname(os.path.abspath(__file__))
+if _AQUI not in sys.path:
+    sys.path.insert(0, _AQUI)
+import gpu_papel
+
 HOME = os.path.expanduser("~")
 HARNESS_DIR = os.environ.get("HARNESS_DIR") or os.path.join(HOME, ".claude", "harness")
 IDX_DIR = os.environ.get("HARNESS_SKILLS_INDEX",
                          os.path.join(HARNESS_DIR, "skills-index"))
 ROUTER_DIR = os.path.join(HARNESS_DIR, "router")
 SCRIPTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
-OLLAMA_URL = os.environ.get("HARNESS_OLLAMA_URL", "http://127.0.0.1:11434")
+OLLAMA_URL = gpu_papel.endpoint("embed-interativo", "http://127.0.0.1:11434")
 EMBED_MODEL = os.environ.get("HARNESS_EMBED_MODEL", "nomic-embed-text-v2-moe")
 
 TOP_K = 3
@@ -323,7 +330,7 @@ def embed_query(prompt):
         OLLAMA_URL.rstrip("/") + "/api/embed",
         data=json.dumps({"model": EMBED_MODEL,
                          "input": [f"search_query: {prompt[:1500]}"],
-                         "keep_alive": "30m"}).encode("utf-8"),
+                         "keep_alive": gpu_papel.keep_alive("embed-interativo", "30m")}).encode("utf-8"),
         headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=EMBED_TIMEOUT) as r:
         v = json.load(r)["embeddings"][0]

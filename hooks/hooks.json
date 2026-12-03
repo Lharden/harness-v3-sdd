@@ -174,6 +174,12 @@
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/harness-graphify-autosetup.sh\"",
             "timeout": 30,
             "statusMessage": "Graphify auto-setup..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" sinc_gancho.py --gatilho session-start",
+            "timeout": 10,
+            "statusMessage": "Sincronia entre as máquinas..."
           }
         ]
       },
@@ -217,6 +223,12 @@
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" harness-transactional.py --event Stop",
             "timeout": 15,
             "statusMessage": "Validando evidência de conclusão..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" sinc_gancho.py --gatilho stop",
+            "timeout": 10,
+            "statusMessage": "Sincronia entre as máquinas..."
           }
         ]
       }
