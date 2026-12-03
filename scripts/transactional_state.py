@@ -743,6 +743,12 @@ class HarnessDatabase:
         # Lido aqui para o hook de Stop decidir com o mesmo fato que
         # `register_stop_continuation` le do banco.
         renderizada["passou_pela_implementacao"] = cls._passou_pela_implementacao(connection, task_id)
+        # Adotada = alguem agiu sobre ela: `confirm_classification` e toda
+        # transicao de fase gravam uma linha em `transitions`. Sem nenhuma, a
+        # task e so o palpite do regex (ver `continuation_policy.continua`).
+        renderizada["adotada"] = connection.execute(
+            "SELECT 1 FROM transitions WHERE task_id = ? LIMIT 1", (task_id,)
+        ).fetchone() is not None
         return renderizada
 
     def current_task(self, scope_id: str) -> dict[str, Any] | None:

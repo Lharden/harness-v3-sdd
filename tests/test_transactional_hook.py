@@ -23,7 +23,7 @@ paths = _load("transactional_hook_paths", "scripts/harness_paths.py")
 hook = _load("transactional_hook", "hooks/harness-transactional.py")
 
 
-def _active_task(root: Path, cwd: Path, session_id: str = "session-a"):
+def _active_task(root: Path, cwd: Path, session_id: str = "session-a", *, codigo: bool = False):
     bucket = paths.ensure_state_dir(root, cwd, session_id=session_id)
     database = state.HarnessDatabase(bucket)
     task = database.start_task(
@@ -34,6 +34,10 @@ def _active_task(root: Path, cwd: Path, session_id: str = "session-a"):
         pipeline=["verify"],
         prompt="fix",
     )
+    if codigo:
+        # D2 (2026-12-02): o Stop cobra mudanca de codigo
+        database.touch_files(task["task_id"], [str(cwd / "alvo.py")], origem="edit")
+        task = database.task(task["task_id"])
     (bucket / "state.json").write_text(
         json.dumps({"task_id": task["task_id"], "scope_id": task["scope_id"]}),
         encoding="utf-8",
@@ -172,7 +176,7 @@ def test_composed_test_command_cannot_record_evidence(tmp_path: Path):
 def test_stop_blocks_twice_then_opens_escalation_gate(tmp_path: Path):
     cwd = tmp_path / "repo"
     cwd.mkdir()
-    _, database, task = _active_task(tmp_path / "harness", cwd)
+    _, database, task = _active_task(tmp_path / "harness", cwd, codigo=True)
     payload = _payload("Stop", cwd)
 
     first = json.loads(hook.handle_payload(payload, harness_root=tmp_path / "harness"))
@@ -1234,7 +1238,7 @@ def test_gate_do_stop_continua_saindo_cru(tmp_path: Path):
     cwd = tmp_path / "repo"
     cwd.mkdir()
     raiz = tmp_path / "harness"
-    _, database, task = _active_task(raiz, cwd)
+    _, database, task = _active_task(raiz, cwd, codigo=True)
 
     saida = hook.handle_payload(_payload("Stop", cwd), harness_root=raiz)
 
@@ -1254,7 +1258,7 @@ def test_gate_do_stop_continua_saindo_cru(tmp_path: Path):
 def test_mensagem_do_gate_cita_o_que_leu(tmp_path: Path):
     cwd = tmp_path / "repo"
     cwd.mkdir()
-    bucket, _database, task = _active_task(tmp_path / "harness", cwd)
+    bucket, _database, task = _active_task(tmp_path / "harness", cwd, codigo=True)
 
     saida = hook.handle_payload(_payload("Stop", cwd), harness_root=tmp_path / "harness")
 
@@ -1274,7 +1278,7 @@ def test_mensagem_do_gate_conta_a_evidencia_que_existe(tmp_path: Path):
     """
     cwd = tmp_path / "repo"
     cwd.mkdir()
-    _bucket, database, task = _active_task(tmp_path / "harness", cwd)
+    _bucket, database, task = _active_task(tmp_path / "harness", cwd, codigo=True)
     database.record_evidence(
         task["task_id"], evidence_type="test", command="python -m pytest -q",
         exit_code=1, tests_collected=10, tests_passed=9, tests_skipped=0, output_hash="h",
@@ -1355,7 +1359,7 @@ def test_comando_que_a_mensagem_imprime_de_fato_roda(tmp_path: Path):
     cli = _load("transactional_hook_cli", "scripts/state_cli.py")
     cwd = tmp_path / "repo"
     cwd.mkdir()
-    _bucket, _database, task = _active_task(tmp_path / "harness", cwd)
+    _bucket, _database, task = _active_task(tmp_path / "harness", cwd, codigo=True)
 
     motivo = json.loads(
         hook.handle_payload(_payload("Stop", cwd), harness_root=tmp_path / "harness")

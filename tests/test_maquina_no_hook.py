@@ -379,6 +379,22 @@ def _prompt(tmp_path: Path, casa: Path, prompt: str, *,
     )
 
 
+def _adotar(tmp_path: Path, sessao: str) -> None:
+    """D1 (2026-12-02): pipeline vivo e adotado. Task sem nenhuma transicao nao atravessa o prompt seguinte."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        from harness_paths import ensure_state_dir
+        from transactional_state import HarnessDatabase
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+    balde = Path(ensure_state_dir(str(tmp_path / "home" / ".claude" / "harness"), str(_repo(tmp_path)),
+                                  session_id=sessao))
+    banco = HarnessDatabase(balde)
+    tarefa = banco.task(json.loads((balde / "state.json").read_text(encoding="utf-8"))["task_id"])
+    banco.confirm_classification(tarefa["task_id"], tier=tarefa["tier"], kind=tarefa["kind"],
+                                 pipeline=tarefa["pipeline"], source="semantic", confidence=0.9)
+
+
 def _um_json(r: subprocess.CompletedProcess) -> dict:
     """A saida inteira e UM objeto JSON (`json.loads` reprova dois objetos ou texto cru em volta)."""
     assert r.returncode == 0, r.stderr
@@ -425,6 +441,7 @@ def test_monitor_na_saida_antecipada_que_antes_era_calada(tmp_path: Path) -> Non
 def test_monitor_no_caminho_de_continuacao(tmp_path: Path) -> None:
     casa = _casa(tmp_path, _mh_falso(tmp_path / "mh-falso", MONITOR))
     _prompt(tmp_path, casa, PROMPT_L1)
+    _adotar(tmp_path, "s-monitor")  # D1 (2026-12-02): pipeline vivo e adotado
 
     contexto = _nos_dois_canais(_um_json(_prompt(tmp_path, casa, "e agora o resto")))
 

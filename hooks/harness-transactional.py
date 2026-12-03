@@ -1926,18 +1926,11 @@ def _arvore_de_trabalho(cwd: str) -> str | None:
     Mas numa sessao aberta num worktree FORA do diretorio do dono, o colapso
     diria que o proprio `cwd` da sessao esta fora da raiz — e todo comando
     dela deixaria de contar. `roda_fora_da_raiz` exige distancia das duas.
+
+    A implementacao mora em `digesto_arvore.raiz`, porque o classify grava a
+    base da arvore da task nova pela mesma regua.
     """
-    try:
-        atual = os.path.abspath(cwd)
-    except (OSError, ValueError):
-        return None
-    while True:
-        if os.path.exists(os.path.join(atual, ".git")):
-            return atual
-        pai = os.path.dirname(atual)
-        if pai == atual:
-            return None
-        atual = pai
+    return digesto_arvore.raiz(cwd)
 
 
 def _normalizar_texto(texto: str) -> str:
@@ -2237,6 +2230,15 @@ def _handle_stop(payload: dict[str, Any], context) -> str:
         task.get("kind"), task["pipeline"], task["phase"],
         passou_pela_implementacao=bool(task.get("passou_pela_implementacao")),
     ):
+        return ""
+    # Sem mudanca de codigo nesta task, nao ha evidencia que possa estar velha
+    # (decisao D2 de 2026-12-02, `docs/specs/turno-operacional-diagnostico.md`).
+    # `code_revision` so sobe por mudanca real: Edit/Write dentro da raiz, alvo
+    # de shell atribuido, ou comando opaco com a arvore diferente da base que o
+    # classify gravou no nascimento da task (`digesto_arvore`). Sem esta regra,
+    # a task `review` que o regex abre para "revise o que foi feito" bloqueava a
+    # resposta so de texto pedindo pytest.
+    if task["code_revision"] == 0:
         return ""
     # Com job desta task em voo o fim de turno e espera, nao tentativa de
     # encerrar: o Stop bloqueia igual, mas nao conta para a escalada. Quem
