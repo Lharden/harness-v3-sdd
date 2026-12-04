@@ -48,7 +48,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harvest_classify_labels as hcl  # noqa: E402
+import harvest_classify_labels as hcl
 
 #: Abaixo disso o candidato nao tem dados para julgar; sai marcado `?`.
 MIN_SUPORTE = 10

@@ -23,7 +23,7 @@ def _pipelines() -> dict[str, list[str]]:
         from contract_adapter import arvore_do_contrato
 
         arvore, _ = arvore_do_contrato()
-    except Exception:  # noqa: BLE001 - o fallback nao pode ter buraco
+    except Exception:  # o fallback nao pode ter buraco
         arvore = Path(__file__).resolve().parents[1] / "contract"
     return json.loads((arvore / "pipelines.json").read_text(encoding="utf-8"))["pipelines"]
 

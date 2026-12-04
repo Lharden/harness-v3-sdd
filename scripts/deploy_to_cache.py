@@ -62,7 +62,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harness_paths  # noqa: E402
+import harness_paths
 
 #: Nao viajam para o plugin: infra de CI, worktrees aninhados, bytecode.
 NAO_VIAJAM = ("__pycache__", ".github", "worktrees", ".ruff_cache", ".pytest_cache")

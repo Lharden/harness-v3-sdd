@@ -46,8 +46,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import branch_sensor as bs  # noqa: E402
-import harvest_branch_labels as hbl  # noqa: E402
+import branch_sensor as bs
+import harvest_branch_labels as hbl
 
 #: Abaixo disso o padrao nao tem dados para julgar; fica marcado `?`.
 MIN_SUPORTE = 5

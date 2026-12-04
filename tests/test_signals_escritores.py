@@ -107,7 +107,7 @@ class _Corrida:
         def alvo():
             try:
                 corpo()
-            except BaseException as exc:  # noqa: BLE001 - reportado no confere
+            except BaseException as exc:  # reportado no confere
                 self.erros[nome] = exc
             finally:
                 if outro:

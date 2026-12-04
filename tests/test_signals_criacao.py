@@ -151,7 +151,7 @@ class TestCriacaoBashNaoApagaTask:
             erro: list[BaseException] = []
             try:
                 mods.rs.record(harness, _task(mods.rs))
-            except BaseException as exc:  # noqa: BLE001 - reportado abaixo
+            except BaseException as exc:  # reportado abaixo
                 erro.append(exc)
         finally:
             (pausa / "segue").touch()
@@ -219,7 +219,7 @@ class TestCriaSignalsSobLock:
             def alvo():
                 try:
                     corpo()
-                except BaseException as exc:  # noqa: BLE001 - reportado abaixo
+                except BaseException as exc:  # reportado abaixo
                     erros[nome] = exc
                 finally:
                     if fim is not None:

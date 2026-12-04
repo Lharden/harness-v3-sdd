@@ -68,7 +68,7 @@ def load_pipelines(scripts_dir: Path | None = None) -> dict[str, list[str]]:
         arvore, _ = arvore_do_contrato()
         with (arvore / "pipelines.json").open(encoding="utf-8") as fh:
             return json.load(fh).get("pipelines", {})
-    except Exception:  # noqa: BLE001 - tabela vazia degrada, nao bloqueia
+    except Exception:  # tabela vazia degrada, nao bloqueia
         return {}
 
 

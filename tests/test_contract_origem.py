@@ -131,7 +131,7 @@ class TestInvarianteDaMigracao:
         if raiz_mh:
             monkeypatch.syspath_prepend(raiz_mh)
         try:
-            from mh import contrato  # noqa: PLC0415
+            from mh import contrato
         except ImportError:
             pytest.skip("sem o master-harness: defina MH_RAIZ (o `mh integrar` define)")
         if not (contrato.CANONICA / "capabilities.json").is_file():

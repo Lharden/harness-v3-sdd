@@ -45,8 +45,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harvest_branch_labels as hbl  # noqa: E402
-from build_skills_index import l2norm, ollama_embed  # noqa: E402
+import harvest_branch_labels as hbl
+from build_skills_index import l2norm, ollama_embed
 
 #: O cosseno degrada com entrada longa. 600 chars cobre o pedido sem virar
 #: medida de tamanho.

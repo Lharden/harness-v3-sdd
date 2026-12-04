@@ -29,7 +29,7 @@ import pytest
 ROOT = Path(os.environ["HARNESS_PLUGIN_ROOT"])
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import deploy_to_cache as dtc  # noqa: E402
+import deploy_to_cache as dtc
 
 SCHEMA = "contract/schemas/node-result.schema.json"
 
