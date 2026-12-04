@@ -11,6 +11,7 @@ Garante:
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -21,21 +22,32 @@ import pytest
 ROOT = Path(os.environ["HARNESS_PLUGIN_ROOT"])
 LOCK_SH = ROOT / "scripts" / "state-lock.sh"
 
-BASH = "bash"
-if sys.platform == "win32":
-    # `usr\bin\bash.exe` antes de `bin\bash.exe`: o de `bin` e o lancador do Git for Windows, que poe
-    # /ucrt64/bin e /usr/bin NA FRENTE do PATH herdado. Os shims de `mkdir`/`date`/`stat` que estes
-    # testes prependem ao PATH ficavam atras do /usr/bin e nunca rodavam: sem as recusas anotadas, A
-    # segurava o lock ate os 30 s de stale e B o quebrava legitimamente — o teste acusava sobreposicao
-    # que era so a quebra de stale (medido em 2026-11-20, Git 2.56.1, MSYSTEM UCRT64).
-    for candidate in (
-        r"C:\Program Files\Git\usr\bin\bash.exe",
-        r"C:\Program Files\Git\bin\bash.exe",
-        "bash",
-    ):
-        if Path(candidate).exists() or candidate == "bash":
-            BASH = candidate
-            break
+
+def _bash_do_msys() -> str:
+    """`usr\\bin\\bash.exe` do Git for Windows instalado, achado a partir do `git` do PATH.
+
+    `usr\\bin\\bash.exe` antes de `bin\\bash.exe`: o de `bin` e o lancador do Git for Windows, que poe
+    /ucrt64/bin e /usr/bin NA FRENTE do PATH herdado. Os shims de `mkdir`/`date`/`stat` que estes
+    testes prependem ao PATH ficavam atras do /usr/bin e nunca rodavam: sem as recusas anotadas, A
+    segurava o lock ate os 30 s de stale e B o quebrava legitimamente — o teste acusava sobreposicao
+    que era so a quebra de stale (medido em 2026-11-20, Git 2.56.1, MSYSTEM UCRT64).
+
+    A raiz do Git vem do `git` do PATH, nao de um caminho fixo: com o Git instalado por usuario
+    (`%LOCALAPPDATA%\\Programs\\Git`) a lista antiga, so com `C:\\Program Files\\Git`, caia no `bash` do
+    PATH, que e o lancador, e cinco testes de corrida reprovavam (lote avulsos-pos-gpu, 2026-12-03).
+    """
+    git = shutil.which("git")
+    # `cmd\git.exe` no PATH do Windows, `mingw64\bin\git.exe` no do Git Bash: a raiz e um dos pais.
+    raizes = list(Path(git).resolve().parents)[:3] if git else []
+    raizes.append(Path(r"C:\Program Files\Git"))
+    for raiz in raizes:
+        candidato = raiz / "usr" / "bin" / "bash.exe"
+        if candidato.is_file():
+            return str(candidato)
+    return "bash"
+
+
+BASH = _bash_do_msys() if sys.platform == "win32" else "bash"
 
 
 @pytest.fixture
@@ -61,6 +73,20 @@ def _run_lock(args: list[str], harness_dir: Path, **extra) -> subprocess.Complet
         text=True,
         timeout=15,
         stdin=subprocess.DEVNULL,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="o lancador bin\\bash.exe so existe no Git for Windows")
+def test_o_bash_dos_testes_e_o_do_msys_e_nao_o_lancador():
+    """Os shims de `mkdir`/`date`/`stat` so rodam no `usr\\bin\\bash.exe`; o lancador `bin\\bash.exe` os poe atras
+    do /usr/bin e os testes de corrida acusam sobreposicao falsa. Esta guarda falha com o motivo certo em vez dos
+    cinco testes de corrida falharem com um motivo enganoso."""
+    if shutil.which("git") is None:
+        pytest.skip("git ausente: sem Git for Windows para achar o bash do MSYS")
+    escolhido = Path(BASH)
+    assert escolhido.is_file(), f"bash nao resolvido para um arquivo: {BASH!r}"
+    assert (escolhido.parent.name.lower(), escolhido.parent.parent.name.lower()) == ("bin", "usr"), (
+        f"os testes de lock rodariam no lancador {BASH!r}, que esconde os shims; esperado ...\\usr\\bin\\bash.exe"
     )
 
 
